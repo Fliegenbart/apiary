@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: apiary-os
+    runtime: node
+    plan: starter
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: apiary-data
+      mountPath: /opt/render/project/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ORIGIN
+        sync: false
+      - key: SQLITE_PATH
+        value: /opt/render/project/data/apiary.sqlite
