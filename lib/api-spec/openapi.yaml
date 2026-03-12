@@ -1,22 +1,47 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Apiary OS API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: hives
+    description: Hive management
+  - name: notes
+    description: Hive notes/logs
+  - name: treatments
+    description: Treatments
+  - name: queen
+    description: Queen history
+  - name: photos
+    description: Camera analysis photos
+  - name: voiceNotes
+    description: Voice memos
+  - name: harvests
+    description: Honey harvests
+  - name: members
+    description: Hive team members
+  - name: invites
+    description: Invite links
+  - name: conditions
+    description: Weather conditions
+  - name: learn
+    description: Learning content
+  - name: business
+    description: Business overview
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +49,598 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBody"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Validation error
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+
+  /auth/account:
+    delete:
+      operationId: deleteAccount
+      tags: [auth]
+      summary: Delete account
+      responses:
+        "200":
+          description: Account deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /hives:
+    get:
+      operationId: listHives
+      tags: [hives]
+      summary: List all hives for current user
+      responses:
+        "200":
+          description: List of hives
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Hive"
+    post:
+      operationId: createHive
+      tags: [hives]
+      summary: Create a new hive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHiveBody"
+      responses:
+        "201":
+          description: Hive created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hive"
+
+  /hives/{hiveId}:
+    get:
+      operationId: getHive
+      tags: [hives]
+      summary: Get hive details
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: Hive details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hive"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateHive
+      tags: [hives]
+      summary: Update hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHiveBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hive"
+    delete:
+      operationId: deleteHive
+      tags: [hives]
+      summary: Delete hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "204":
+          description: Deleted
+
+  /hives/{hiveId}/notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      summary: List notes for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Note"
+    post:
+      operationId: createNote
+      tags: [notes]
+      summary: Create a note
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNoteBody"
+      responses:
+        "201":
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+
+  /hives/{hiveId}/treatments:
+    get:
+      operationId: listHiveTreatments
+      tags: [treatments]
+      summary: List treatments for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of treatments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Treatment"
+    post:
+      operationId: createTreatment
+      tags: [treatments]
+      summary: Create a treatment
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTreatmentBody"
+      responses:
+        "201":
+          description: Treatment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Treatment"
+
+  /treatments:
+    get:
+      operationId: listAllTreatments
+      tags: [treatments]
+      summary: List all treatments across all hives
+      responses:
+        "200":
+          description: List of treatments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Treatment"
+
+  /treatments/{treatmentId}:
+    patch:
+      operationId: updateTreatment
+      tags: [treatments]
+      summary: Update treatment status
+      parameters:
+        - name: treatmentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTreatmentBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Treatment"
+
+  /hives/{hiveId}/queen:
+    get:
+      operationId: getQueenHistory
+      tags: [queen]
+      summary: Get queen history for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: Queen history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QueenRecord"
+
+  /hives/{hiveId}/photos:
+    get:
+      operationId: listPhotos
+      tags: [photos]
+      summary: List photos for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of photos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Photo"
+    post:
+      operationId: uploadPhoto
+      tags: [photos]
+      summary: Upload a photo for analysis
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+              required:
+                - photo
+      responses:
+        "201":
+          description: Photo uploaded with analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+
+  /hives/{hiveId}/voice-notes:
+    get:
+      operationId: listVoiceNotes
+      tags: [voiceNotes]
+      summary: List voice notes for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of voice notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoiceNote"
+    post:
+      operationId: uploadVoiceNote
+      tags: [voiceNotes]
+      summary: Upload a voice note
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                duration:
+                  type: number
+              required:
+                - audio
+      responses:
+        "201":
+          description: Voice note uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceNote"
+
+  /hives/{hiveId}/harvests:
+    get:
+      operationId: listHiveHarvests
+      tags: [harvests]
+      summary: List harvests for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of harvests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Harvest"
+    post:
+      operationId: createHarvest
+      tags: [harvests]
+      summary: Create a harvest entry
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHarvestBody"
+      responses:
+        "201":
+          description: Harvest created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Harvest"
+
+  /harvests:
+    get:
+      operationId: listAllHarvests
+      tags: [harvests]
+      summary: List all harvests
+      responses:
+        "200":
+          description: All harvests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Harvest"
+
+  /hives/{hiveId}/members:
+    get:
+      operationId: listMembers
+      tags: [members]
+      summary: List hive members
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HiveMember"
+
+  /hives/{hiveId}/members/invite:
+    post:
+      operationId: inviteMember
+      tags: [members]
+      summary: Invite a member by email
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteMemberBody"
+      responses:
+        "201":
+          description: Invited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HiveMember"
+
+  /hives/{hiveId}/members/{memberId}:
+    delete:
+      operationId: removeMember
+      tags: [members]
+      summary: Remove a member
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
+  /hives/{hiveId}/invite-link:
+    post:
+      operationId: createInviteLink
+      tags: [invites]
+      summary: Generate invite link
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInviteLinkBody"
+      responses:
+        "201":
+          description: Invite link created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteLink"
+
+  /invite/{token}:
+    get:
+      operationId: getInvite
+      tags: [invites]
+      summary: Get invite details
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invite details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteInfo"
+        "404":
+          description: Invalid or expired
+
+  /invite/{token}/accept:
+    post:
+      operationId: acceptInvite
+      tags: [invites]
+      summary: Accept an invite
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invite accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /conditions:
+    get:
+      operationId: getConditions
+      tags: [conditions]
+      summary: Get weather conditions
+      responses:
+        "200":
+          description: Weather conditions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conditions"
+
+  /learn:
+    get:
+      operationId: getLearnContent
+      tags: [learn]
+      summary: Get learning content
+      responses:
+        "200":
+          description: Learning content
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LearnItem"
+
+  /business/overview:
+    get:
+      operationId: getBusinessOverview
+      tags: [business]
+      summary: Get business overview
+      responses:
+        "200":
+          description: Business overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessOverview"
+
 components:
+  parameters:
+    HiveId:
+      name: hiveId
+      in: path
+      required: true
+      schema:
+        type: integer
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +650,592 @@ components:
       required:
         - status
 
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    RegisterBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - name
+        - email
+        - password
+
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - email
+        - password
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+      required:
+        - id
+        - name
+        - email
+
+    Hive:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        location:
+          type: string
+        strength:
+          type: string
+        status:
+          type: string
+        lastInspection:
+          type: ["string", "null"]
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        weight:
+          type: ["number", "null"]
+        temperature:
+          type: ["number", "null"]
+        humidity:
+          type: ["number", "null"]
+        userId:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - location
+        - strength
+        - status
+        - userId
+        - createdAt
+
+    CreateHiveBody:
+      type: object
+      properties:
+        name:
+          type: string
+        location:
+          type: string
+        strength:
+          type: string
+        status:
+          type: string
+        notes:
+          type: ["string", "null"]
+      required:
+        - name
+        - location
+
+    UpdateHiveBody:
+      type: object
+      properties:
+        name:
+          type: string
+        location:
+          type: string
+        strength:
+          type: string
+        status:
+          type: string
+        notes:
+          type: ["string", "null"]
+        lastInspection:
+          type: ["string", "null"]
+          format: date-time
+        weight:
+          type: ["number", "null"]
+        temperature:
+          type: ["number", "null"]
+        humidity:
+          type: ["number", "null"]
+
+    Note:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        userId:
+          type: integer
+        content:
+          type: string
+        type:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - content
+        - type
+        - createdAt
+
+    CreateNoteBody:
+      type: object
+      properties:
+        content:
+          type: string
+        type:
+          type: string
+      required:
+        - content
+
+    Treatment:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        hiveName:
+          type: ["string", "null"]
+        userId:
+          type: integer
+        type:
+          type: string
+        product:
+          type: ["string", "null"]
+        dosage:
+          type: ["string", "null"]
+        status:
+          type: string
+        plannedDate:
+          type: string
+          format: date-time
+        completedDate:
+          type: ["string", "null"]
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - type
+        - status
+        - plannedDate
+        - createdAt
+
+    CreateTreatmentBody:
+      type: object
+      properties:
+        type:
+          type: string
+        product:
+          type: ["string", "null"]
+        dosage:
+          type: ["string", "null"]
+        status:
+          type: string
+        plannedDate:
+          type: string
+          format: date-time
+        notes:
+          type: ["string", "null"]
+      required:
+        - type
+        - status
+        - plannedDate
+
+    UpdateTreatmentBody:
+      type: object
+      properties:
+        status:
+          type: string
+        completedDate:
+          type: ["string", "null"]
+          format: date-time
+        notes:
+          type: ["string", "null"]
+
+    QueenRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        queenName:
+          type: ["string", "null"]
+        breed:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        introduced:
+          type: string
+          format: date-time
+        status:
+          type: string
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - status
+        - introduced
+        - createdAt
+
+    Photo:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        userId:
+          type: integer
+        filename:
+          type: string
+        url:
+          type: string
+        analysisHealth:
+          type: ["string", "null"]
+        analysisBrood:
+          type: ["string", "null"]
+        analysisVarroa:
+          type: ["string", "null"]
+        analysisIssues:
+          type: ["string", "null"]
+        analysisConfidence:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - filename
+        - url
+        - createdAt
+
+    VoiceNote:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        userId:
+          type: integer
+        filename:
+          type: string
+        url:
+          type: string
+        duration:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - filename
+        - url
+        - createdAt
+
+    Harvest:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        hiveName:
+          type: ["string", "null"]
+        userId:
+          type: integer
+        amount:
+          type: number
+        unit:
+          type: string
+        honeyType:
+          type: ["string", "null"]
+        quality:
+          type: ["string", "null"]
+        harvestDate:
+          type: string
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - amount
+        - unit
+        - harvestDate
+        - createdAt
+
+    CreateHarvestBody:
+      type: object
+      properties:
+        amount:
+          type: number
+        unit:
+          type: string
+        honeyType:
+          type: ["string", "null"]
+        quality:
+          type: ["string", "null"]
+        harvestDate:
+          type: string
+          format: date-time
+        notes:
+          type: ["string", "null"]
+      required:
+        - amount
+        - unit
+        - harvestDate
+
+    HiveMember:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: ["string", "null"]
+        userEmail:
+          type: ["string", "null"]
+        role:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - role
+        - createdAt
+
+    InviteMemberBody:
+      type: object
+      properties:
+        email:
+          type: string
+        role:
+          type: string
+      required:
+        - email
+        - role
+
+    CreateInviteLinkBody:
+      type: object
+      properties:
+        role:
+          type: string
+      required:
+        - role
+
+    InviteLink:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        token:
+          type: string
+        role:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - token
+        - role
+        - expiresAt
+        - createdAt
+
+    InviteInfo:
+      type: object
+      properties:
+        hiveName:
+          type: string
+        role:
+          type: string
+        invitedBy:
+          type: ["string", "null"]
+      required:
+        - hiveName
+        - role
+
+    Conditions:
+      type: object
+      properties:
+        temperature:
+          type: number
+        humidity:
+          type: number
+        windSpeed:
+          type: number
+        description:
+          type: string
+        forecast:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastDay"
+        nectarFlow:
+          type: string
+        recommendation:
+          type: string
+      required:
+        - temperature
+        - humidity
+        - windSpeed
+        - description
+        - forecast
+        - nectarFlow
+        - recommendation
+
+    ForecastDay:
+      type: object
+      properties:
+        day:
+          type: string
+        tempHigh:
+          type: number
+        tempLow:
+          type: number
+        description:
+          type: string
+        icon:
+          type: string
+      required:
+        - day
+        - tempHigh
+        - tempLow
+        - description
+        - icon
+
+    LearnItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        category:
+          type: string
+        content:
+          type: string
+        season:
+          type: ["string", "null"]
+        icon:
+          type: ["string", "null"]
+      required:
+        - id
+        - title
+        - category
+        - content
+
+    BusinessOverview:
+      type: object
+      properties:
+        totalHarvest:
+          type: number
+        totalRevenue:
+          type: number
+        totalCustomers:
+          type: integer
+        recentSales:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaleRecord"
+        topProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductStat"
+      required:
+        - totalHarvest
+        - totalRevenue
+        - totalCustomers
+        - recentSales
+        - topProducts
+
+    SaleRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        customer:
+          type: string
+        product:
+          type: string
+        amount:
+          type: number
+        price:
+          type: number
+        date:
+          type: string
+          format: date-time
+      required:
+        - id
+        - customer
+        - product
+        - amount
+        - price
+        - date
+
+    ProductStat:
+      type: object
+      properties:
+        name:
+          type: string
+        totalKg:
+          type: number
+        revenue:
+          type: number
+      required:
+        - name
+        - totalKg
+        - revenue

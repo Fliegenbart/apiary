@@ -1,0 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: 'DM Sans', sans-serif;
+  --font-serif: 'Playfair Display', serif;
+
+  /* Warm natural editorial palette */
+  --color-background: hsl(42, 33%, 98%); /* Warm ivory */
+  --color-foreground: hsl(20, 15%, 15%); /* Soft charcoal/brown */
+  
+  --color-primary: hsl(38, 92%, 50%); /* Amber honey */
+  --color-primary-foreground: hsl(0, 0%, 100%);
+  
+  --color-secondary: hsl(120, 20%, 40%); /* Sage green */
+  --color-secondary-foreground: hsl(0, 0%, 100%);
+  
+  --color-accent: hsl(25, 80%, 60%); /* Terracotta */
+  --color-accent-foreground: hsl(0, 0%, 100%);
+  
+  --color-muted: hsl(40, 20%, 90%);
+  --color-muted-foreground: hsl(25, 10%, 45%);
+  
+  --color-card: hsl(0, 0%, 100%);
+  --color-card-foreground: hsl(20, 15%, 15%);
+  
+  --color-border: hsl(40, 25%, 85%);
+  --color-ring: hsl(38, 92%, 50%);
+  
+  --color-destructive: hsl(0, 70%, 55%);
+  --color-destructive-foreground: hsl(0, 0%, 100%);
+}
+
+:root {
+  --background: 42 33% 98%;
+  --foreground: 20 15% 15%;
+  --primary: 38 92% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 120 20% 40%;
+  --secondary-foreground: 0 0% 100%;
+  --accent: 25 80% 60%;
+  --accent-foreground: 0 0% 100%;
+  --muted: 40 20% 90%;
+  --muted-foreground: 25 10% 45%;
+  --card: 0 0% 100%;
+  --card-foreground: 20 15% 15%;
+  --border: 40 25% 85%;
+  --ring: 38 92% 50%;
+  --destructive: 0 70% 55%;
+  --destructive-foreground: 0 0% 100%;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased font-sans selection:bg-primary/20;
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif tracking-tight text-foreground;
+  }
+  
+  /* Hide scrollbar for a cleaner mobile feel but allow scrolling */
+  ::-webkit-scrollbar {
+    display: none;
+  }
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply bg-white/80 backdrop-blur-md border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.04)];
+  }
+  
+  .glass-nav {
+    @apply bg-background/90 backdrop-blur-xl border-t border-border/50;
+  }
+  
+  .text-balance {
+    text-wrap: balance;
+  }
+}

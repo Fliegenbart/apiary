@@ -1,8 +1,8 @@
-# Workspace
+# Apiary OS
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+Apiary OS is a full-stack mobile-first web application for urban beekeepers. It helps manage bee colonies (hives), inspections, treatments, harvests, team members, and learning content. Built with an iPhone-first design (390px width optimized).
 
 ## Stack
 
@@ -10,87 +10,72 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Node.js version**: 24
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
-- **API framework**: Express 5
+- **Frontend**: React + Vite + Wouter (routing) + TanStack React Query + Tailwind CSS + Framer Motion
+- **Backend**: Express 5 (API server)
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Auth**: Session-based with cookie authentication (custom crypto scrypt hashing)
+- **File uploads**: Multer (photos + audio stored locally in `/uploads`)
+- **Build**: esbuild (CJS bundle for API server), Vite (frontend)
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+├── artifacts/
+│   ├── api-server/          # Express API server
+│   │   ├── src/routes/      # Route handlers: auth, hives, notes, treatments, queen, photos, voice-notes, harvests, members, conditions, learn, business
+│   │   └── src/lib/         # Auth helpers, upload config
+│   └── apiary-os/           # React + Vite frontend (iPhone-first)
+│       ├── src/pages/       # Login, Register, Dashboard, HiveDetail, Planner, Conditions, Learn, More, Community, Business
+│       ├── src/components/  # Shared UI components (ui.tsx, layout.tsx)
+│       └── src/lib/         # Utilities (cn, formatDate)
+├── lib/
+│   ├── api-spec/            # OpenAPI spec + Orval codegen config
+│   ├── api-client-react/    # Generated React Query hooks
+│   ├── api-zod/             # Generated Zod schemas
+│   └── db/                  # Drizzle ORM schema + DB connection
+│       └── src/schema/      # users, sessions, hives, notes, treatments, queen-history, photos, voice-notes, harvests, hive-members, invite-links
+├── scripts/
+│   └── src/seed.ts          # Demo data seeder
+├── uploads/                 # User-uploaded photos and audio files
+└── package.json
 ```
 
-## TypeScript & Composite Projects
+## Key Features
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+1. **Authentication** - Register, login, logout, account deletion (session/cookie based)
+2. **Dashboard** - Overview of all hives with sensor data, warnings
+3. **Hive Detail** - Tabs for log/notes, treatments, queen history, media (photos + AI analysis)
+4. **Treatment Planner** - Cross-hive treatment tracking with status
+5. **Camera Analysis** - Upload brood frame photos, get mock AI analysis
+6. **Voice Memos** - Record/upload audio memos per hive
+7. **Weather/Conditions** - Demo weather data for beekeeping
+8. **Learning** - Tips, seasonal hints, nectar calendar
+9. **Community/Team** - Hive member management, roles (owner/admin/editor/viewer), invite links
+10. **Business** - Harvest/revenue overview with demo data
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+## Database Schema
 
-## Root Scripts
+Tables: users, sessions, hives, hive_members, notes, treatments, queen_history, photos, voice_notes, harvests, invite_links
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+## Demo Account
 
-## Packages
+- Email: `demo@apiary.os`
+- Password: `demo1234`
 
-### `artifacts/api-server` (`@workspace/api-server`)
+## Key Commands
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks/schemas
+- `pnpm --filter @workspace/db run push` — push DB schema changes
+- `pnpm --filter @workspace/scripts run seed` — seed demo data
+- `pnpm run typecheck` — full typecheck
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+## UI Language
 
-### `lib/db` (`@workspace/db`)
+All UI text is in German.
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+## API
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+All endpoints under `/api` prefix. Auth uses httpOnly cookies. File uploads use multipart/form-data. Protected endpoints require valid session cookie.

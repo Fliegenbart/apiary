@@ -1,0 +1,106 @@
+import { Router, type IRouter } from "express";
+import { eq, or } from "drizzle-orm";
+import { db, hivesTable, hiveMembersTable } from "@workspace/db";
+import { CreateHiveBody, UpdateHiveBody, GetHiveParams, UpdateHiveParams, DeleteHiveParams } from "@workspace/api-zod";
+import { requireAuth } from "../lib/auth";
+
+const router: IRouter = Router();
+
+router.get("/hives", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as any).user;
+
+  const ownHives = await db.select().from(hivesTable).where(eq(hivesTable.userId, user.id));
+
+  const memberEntries = await db.select().from(hiveMembersTable).where(eq(hiveMembersTable.userId, user.id));
+  const memberHiveIds = memberEntries.map((m) => m.hiveId).filter((id) => !ownHives.some((h) => h.id === id));
+
+  let sharedHives: typeof ownHives = [];
+  if (memberHiveIds.length > 0) {
+    sharedHives = await db
+      .select()
+      .from(hivesTable)
+      .where(or(...memberHiveIds.map((id) => eq(hivesTable.id, id))));
+  }
+
+  res.json([...ownHives, ...sharedHives]);
+});
+
+router.post("/hives", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as any).user;
+  const parsed = CreateHiveBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [hive] = await db
+    .insert(hivesTable)
+    .values({
+      ...parsed.data,
+      strength: parsed.data.strength || "mittel",
+      status: parsed.data.status || "aktiv",
+      userId: user.id,
+    })
+    .returning();
+
+  await db.insert(hiveMembersTable).values({ hiveId: hive.id, userId: user.id, role: "owner" });
+
+  res.status(201).json(hive);
+});
+
+router.get("/hives/:hiveId", requireAuth, async (req, res): Promise<void> => {
+  const params = GetHiveParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [hive] = await db.select().from(hivesTable).where(eq(hivesTable.id, params.data.hiveId));
+  if (!hive) {
+    res.status(404).json({ error: "Volk nicht gefunden" });
+    return;
+  }
+  res.json(hive);
+});
+
+router.patch("/hives/:hiveId", requireAuth, async (req, res): Promise<void> => {
+  const params = UpdateHiveParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = UpdateHiveBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const updateData: any = {};
+  if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
+  if (parsed.data.location !== undefined) updateData.location = parsed.data.location;
+  if (parsed.data.strength !== undefined) updateData.strength = parsed.data.strength;
+  if (parsed.data.status !== undefined) updateData.status = parsed.data.status;
+  if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
+  if (parsed.data.lastInspection !== undefined) updateData.lastInspection = parsed.data.lastInspection;
+  if (parsed.data.weight !== undefined) updateData.weight = parsed.data.weight;
+  if (parsed.data.temperature !== undefined) updateData.temperature = parsed.data.temperature;
+  if (parsed.data.humidity !== undefined) updateData.humidity = parsed.data.humidity;
+
+  const [hive] = await db.update(hivesTable).set(updateData).where(eq(hivesTable.id, params.data.hiveId)).returning();
+  if (!hive) {
+    res.status(404).json({ error: "Volk nicht gefunden" });
+    return;
+  }
+  res.json(hive);
+});
+
+router.delete("/hives/:hiveId", requireAuth, async (req, res): Promise<void> => {
+  const params = DeleteHiveParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await db.delete(hivesTable).where(eq(hivesTable.id, params.data.hiveId));
+  res.sendStatus(204);
+});
+
+export default router;

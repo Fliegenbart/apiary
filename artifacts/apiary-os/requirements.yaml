@@ -1,0 +1,20 @@
+packages:
+  "framer-motion": "For fluid, premium page transitions and micro-interactions"
+  "recharts": "For business analytics and sensor data visualizations"
+  "date-fns": "For formatting dates and times nicely"
+  "clsx": "For conditional class name merging"
+  "tailwind-merge": "For merging tailwind classes safely"
+  "lucide-react": "For beautiful consistent icons across the app"
+
+images:
+  - path: "artifacts/apiary-os/public/images/honey-bg.png"
+    description: "Warm glowing macro photography of golden liquid honey, abstract editorial background, soft lighting"
+    aspect_ratio: "9:16"
+  - path: "artifacts/apiary-os/public/images/auth-bg.png"
+    description: "Aesthetic editorial shot of a wooden beehive in a sunlit meadow, warm amber tones, shallow depth of field"
+    aspect_ratio: "9:16"
+
+notes:
+  - "App uses @workspace/api-client-react for TanStack hooks, inferred from provided schema."
+  - "Using German language for all UI elements as requested."
+  - "Focusing heavily on mobile-first editorial aesthetic with Playfair Display and warm amber tones."
