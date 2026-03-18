@@ -9,3 +9,4 @@ export * from "./voice-notes";
 export * from "./harvests";
 export * from "./hive-members";
 export * from "./invite-links";
+export * from "./audit-events";

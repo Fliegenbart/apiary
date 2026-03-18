@@ -3,7 +3,9 @@ import { eq, desc } from "drizzle-orm";
 import { db, voiceNotesTable } from "@workspace/db";
 import { ListVoiceNotesParams, UploadVoiceNoteParams } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
-import { uploadAudio } from "../lib/upload";
+import { deleteUploadedFile, isAllowedAudioMimeType, uploadAudio } from "../lib/upload";
+import { requireHiveAccess, requireRequestUser } from "../lib/permissions";
+import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
 
@@ -13,6 +15,8 @@ router.get("/hives/:hiveId/voice-notes", requireAuth, async (req, res): Promise<
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId);
+  if (!access) return;
   const notes = await db
     .select()
     .from(voiceNotesTable)
@@ -27,14 +31,22 @@ router.post("/hives/:hiveId/voice-notes", requireAuth, uploadAudio.single("audio
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId, "editor");
+  if (!access) return;
 
   const file = req.file;
   if (!file) {
     res.status(400).json({ error: "Keine Audiodatei hochgeladen" });
     return;
   }
+  if (!isAllowedAudioMimeType(file.mimetype)) {
+    await deleteUploadedFile(file.path);
+    res.status(400).json({ error: "Ungültiger Audio-Dateityp" });
+    return;
+  }
 
-  const user = (req as any).user;
+  const user = await requireRequestUser(req, res);
+  if (!user) return;
   const duration = parseFloat(req.body?.duration) || null;
 
   const [voiceNote] = await db
@@ -47,6 +59,15 @@ router.post("/hives/:hiveId/voice-notes", requireAuth, uploadAudio.single("audio
       duration,
     })
     .returning();
+  await recordAuditEvent({
+    action: "voice_note.upload",
+    entityType: "voice_note",
+    entityId: voiceNote.id,
+    hiveId: params.data.hiveId,
+    actorUserId: user.id,
+    metadata: { filename: voiceNote.filename, duration },
+    req,
+  });
 
   res.status(201).json(voiceNote);
 });

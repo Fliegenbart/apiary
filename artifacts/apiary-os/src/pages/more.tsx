@@ -1,15 +1,18 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { useGetMe, useLogout } from "@workspace/api-client-react";
+import { getGetMeQueryKey, useGetMe, useLogout } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout";
 import { Card } from "@/components/ui";
 import { Users, TrendingUp, Settings, LogOut, ChevronRight, UserCircle } from "lucide-react";
 
 export default function More() {
+  const queryClient = useQueryClient();
   const { data: user } = useGetMe();
   const logout = useLogout();
 
   const handleLogout = async () => {
     await logout.mutateAsync();
+    queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
     window.location.href = "/login";
   };
 

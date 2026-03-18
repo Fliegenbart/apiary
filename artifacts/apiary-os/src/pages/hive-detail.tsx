@@ -1,6 +1,21 @@
 import { useState } from "react";
 import { useRoute, Link } from "wouter";
-import { useGetHive, useListNotes, useCreateNote, useListHiveTreatments, useGetQueenHistory, useListPhotos, useUploadPhoto, getListNotesQueryKey, getListPhotosQueryKey } from "@workspace/api-client-react";
+import {
+  useGetHive,
+  useGetMe,
+  useListMembers,
+  useListNotes,
+  useCreateNote,
+  useListHiveTreatments,
+  useGetQueenHistory,
+  useListPhotos,
+  useUploadPhoto,
+  useListHiveAuditEvents,
+  getListNotesQueryKey,
+  getListPhotosQueryKey,
+  getListMembersQueryKey,
+  getHiveAuditEventsQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout";
 import { Card, Button, Badge, Dialog, Textarea } from "@/components/ui";
@@ -11,27 +26,89 @@ import { motion } from "framer-motion";
 export default function HiveDetail() {
   const [, params] = useRoute("/hives/:hiveId");
   const hiveId = parseInt(params?.hiveId || "0", 10);
+  const { data: currentUser } = useGetMe();
   
   const { data: hive, isLoading: isHiveLoading } = useGetHive(hiveId);
+  const { data: members } = useListMembers(hiveId, {
+    query: {
+      enabled: hiveId > 0,
+      queryKey: getListMembersQueryKey(hiveId),
+    },
+  });
   const { data: notes } = useListNotes(hiveId);
   const { data: treatments } = useListHiveTreatments(hiveId);
   const { data: queenHistory } = useGetQueenHistory(hiveId);
   const { data: photos } = useListPhotos(hiveId);
+  const currentMembership = members?.find((member) => member.userId === currentUser?.id);
+  const accessRole = currentMembership?.role ?? "viewer";
+  const canEditHive = accessRole === "editor" || accessRole === "admin" || accessRole === "owner";
+  const canViewAudit = accessRole === "admin" || accessRole === "owner";
+  const { data: auditEvents } = useListHiveAuditEvents(hiveId, {
+    query: {
+      enabled: canViewAudit && hiveId > 0,
+      queryKey: getHiveAuditEventsQueryKey(hiveId),
+    },
+  });
   
   const queryClient = useQueryClient();
   const createNote = useCreateNote();
   const uploadPhoto = useUploadPhoto();
 
   const [activeTab, setActiveTab] = useState("logbuch");
-  const tabs = ["Logbuch", "Behandlung", "Königin", "Media"];
+  const tabs = ["Logbuch", "Behandlung", "Königin", "Media", ...(canViewAudit ? ["Aktivität"] : [])];
+  const roleLabels: Record<string, string> = {
+    viewer: "Leser",
+    editor: "Bearbeiter",
+    admin: "Admin",
+    owner: "Besitzer",
+  };
 
   const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [newNote, setNewNote] = useState({ content: "", type: "General" });
   
   const [isPhotoUploading, setIsPhotoUploading] = useState(false);
+  const getAuditActionLabel = (action: string) => {
+    switch (action) {
+      case "auth.register":
+        return "Konto erstellt";
+      case "auth.login":
+        return "Anmeldung";
+      case "auth.logout":
+        return "Abmeldung";
+      case "hive.create":
+        return "Volk angelegt";
+      case "hive.update":
+        return "Volk bearbeitet";
+      case "hive.delete":
+        return "Volk gelöscht";
+      case "note.create":
+        return "Logbucheintrag";
+      case "treatment.create":
+        return "Behandlung angelegt";
+      case "treatment.update":
+        return "Behandlung geändert";
+      case "photo.upload":
+        return "Foto hochgeladen";
+      case "voice_note.upload":
+        return "Sprachnotiz hochgeladen";
+      case "member.invite":
+        return "Mitglied eingeladen";
+      case "member.remove":
+        return "Mitglied entfernt";
+      case "member.accept_invite":
+        return "Einladung angenommen";
+      case "invite_link.create":
+        return "Einladungslink erstellt";
+      case "harvest.create":
+        return "Ernte erfasst";
+      default:
+        return action.replaceAll(".", " · ");
+    }
+  };
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditHive) return;
     await createNote.mutateAsync({ hiveId, data: newNote });
     queryClient.invalidateQueries({ queryKey: getListNotesQueryKey(hiveId) });
     setIsNoteOpen(false);
@@ -41,6 +118,7 @@ export default function HiveDetail() {
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!canEditHive) return;
     setIsPhotoUploading(true);
     try {
       await uploadPhoto.mutateAsync({ hiveId, data: { photo: file } });
@@ -63,7 +141,12 @@ export default function HiveDetail() {
             <h1 className="text-3xl font-serif font-bold mb-1">{hive.name}</h1>
             <p className="text-amber-100/80">{hive.location}</p>
           </div>
-          <Badge variant="outline" className="text-white border-white/30 bg-white/10">{hive.strength}</Badge>
+          <div className="flex flex-col items-end gap-2">
+            <Badge variant="outline" className="text-white border-white/30 bg-white/10">{hive.strength}</Badge>
+            <Badge variant={canEditHive ? "success" : "outline"} className="bg-white/15 text-white border-white/20">
+              {roleLabels[accessRole] || accessRole}
+            </Badge>
+          </div>
         </div>
       </div>
 
@@ -111,8 +194,15 @@ export default function HiveDetail() {
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-serif font-bold text-lg">Einträge</h3>
-              <Button size="sm" variant="outline" onClick={() => setIsNoteOpen(true)} className="h-9 rounded-full px-4"><Plus className="w-4 h-4 mr-1"/> Neu</Button>
+              <Button size="sm" variant="outline" onClick={() => setIsNoteOpen(true)} className="h-9 rounded-full px-4" disabled={!canEditHive}>
+                <Plus className="w-4 h-4 mr-1"/> Neu
+              </Button>
             </div>
+            {!canEditHive && (
+              <p className="text-xs text-muted-foreground -mt-2">
+                Nur Bearbeiter, Admins und Besitzer können neue Logbucheinträge anlegen.
+              </p>
+            )}
             
             {notes?.length === 0 ? (
               <p className="text-muted-foreground text-center py-8 text-sm">Noch keine Einträge im Logbuch.</p>
@@ -184,12 +274,13 @@ export default function HiveDetail() {
               </div>
               <h3 className="font-serif font-bold text-lg mb-2">Rahmen-Analyse</h3>
               <p className="text-sm text-muted-foreground mb-4">Laden Sie ein Foto eines Rähmchens hoch für automatische KI-Erkennung von Brut und Varroa.</p>
-              <label className="inline-block cursor-pointer">
+              <label className={cn("inline-block", canEditHive ? "cursor-pointer" : "cursor-not-allowed opacity-60")}>
                 <div className="bg-foreground text-background px-6 py-3 rounded-full text-sm font-medium hover:bg-foreground/90 transition-colors">
                   Foto auswählen
                 </div>
-                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isPhotoUploading} />
+                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isPhotoUploading || !canEditHive} />
               </label>
+              {!canEditHive && <p className="text-xs text-muted-foreground mt-3">Foto-Uploads sind für Bearbeiter/Admins vorbehalten.</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -208,6 +299,37 @@ export default function HiveDetail() {
                 </div>
               ))}
             </div>
+          </motion.div>
+        )}
+
+        {activeTab === "aktivität" && canViewAudit && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-serif font-bold text-lg">Audit-Verlauf</h3>
+              <Badge variant="outline">{auditEvents?.length ?? 0} Einträge</Badge>
+            </div>
+            {auditEvents?.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8 text-sm">Noch keine sicherheitsrelevanten Aktionen protokolliert.</p>
+            ) : (
+              auditEvents?.map((event) => (
+                <Card key={event.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium text-foreground">{getAuditActionLabel(event.action)}</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {event.actorName || "System"} · {formatDateTime(event.createdAt)}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="capitalize">{event.entityType}</Badge>
+                  </div>
+                  {event.metadata && Object.keys(event.metadata).length > 0 && (
+                    <p className="text-xs text-muted-foreground mt-3">
+                      {JSON.stringify(event.metadata)}
+                    </p>
+                  )}
+                </Card>
+              ))
+            )}
           </motion.div>
         )}
       </div>

@@ -12,6 +12,8 @@ import {
   AcceptInviteParams,
 } from "@workspace/api-zod";
 import { requireAuth, generateToken } from "../lib/auth";
+import { requireHiveAccess, requireRequestUser } from "../lib/permissions";
+import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
 
@@ -21,6 +23,8 @@ router.get("/hives/:hiveId/members", requireAuth, async (req, res): Promise<void
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId);
+  if (!access) return;
   const members = await db
     .select()
     .from(hiveMembersTable)
@@ -45,6 +49,8 @@ router.post("/hives/:hiveId/members/invite", requireAuth, async (req, res): Prom
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId, "admin");
+  if (!access) return;
   const parsed = InviteMemberBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -75,6 +81,16 @@ router.post("/hives/:hiveId/members/invite", requireAuth, async (req, res): Prom
     })
     .returning();
 
+  await recordAuditEvent({
+    action: "member.invite",
+    entityType: "member",
+    entityId: member.id,
+    hiveId: params.data.hiveId,
+    actorUserId: req.user?.id ?? null,
+    metadata: { invitedEmail: parsed.data.email, role: parsed.data.role },
+    req,
+  });
+
   res.status(201).json({
     ...member,
     userName: user.name,
@@ -88,6 +104,17 @@ router.delete("/hives/:hiveId/members/:memberId", requireAuth, async (req, res):
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId, "admin");
+  if (!access) return;
+  await recordAuditEvent({
+    action: "member.remove",
+    entityType: "member",
+    entityId: params.data.memberId,
+    hiveId: params.data.hiveId,
+    actorUserId: req.user?.id ?? null,
+    metadata: {},
+    req,
+  });
   await db.delete(hiveMembersTable).where(eq(hiveMembersTable.id, params.data.memberId));
   res.sendStatus(204);
 });
@@ -98,13 +125,16 @@ router.post("/hives/:hiveId/invite-link", requireAuth, async (req, res): Promise
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId, "admin");
+  if (!access) return;
   const parsed = CreateInviteLinkBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const user = (req as any).user;
+  const user = await requireRequestUser(req, res);
+  if (!user) return;
   const token = generateToken();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
@@ -118,6 +148,16 @@ router.post("/hives/:hiveId/invite-link", requireAuth, async (req, res): Promise
       expiresAt,
     })
     .returning();
+
+  await recordAuditEvent({
+    action: "invite_link.create",
+    entityType: "invite_link",
+    entityId: link.id,
+    hiveId: params.data.hiveId,
+    actorUserId: user.id,
+    metadata: { role: parsed.data.role, expiresAt },
+    req,
+  });
 
   res.status(201).json(link);
 });
@@ -166,7 +206,8 @@ router.post("/invite/:token/accept", requireAuth, async (req, res): Promise<void
     return;
   }
 
-  const user = (req as any).user;
+  const user = await requireRequestUser(req, res);
+  if (!user) return;
   const [existing] = await db
     .select()
     .from(hiveMembersTable)
@@ -177,6 +218,14 @@ router.post("/invite/:token/accept", requireAuth, async (req, res): Promise<void
       hiveId: link.hiveId,
       userId: user.id,
       role: link.role,
+    });
+    await recordAuditEvent({
+      action: "member.accept_invite",
+      entityType: "member",
+      hiveId: link.hiveId,
+      actorUserId: user.id,
+      metadata: { token: params.data.token, role: link.role },
+      req,
     });
   }
 

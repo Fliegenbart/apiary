@@ -3,7 +3,9 @@ import { eq, desc } from "drizzle-orm";
 import { db, photosTable } from "@workspace/db";
 import { ListPhotosParams, UploadPhotoParams } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
-import { uploadPhoto } from "../lib/upload";
+import { deleteUploadedFile, isAllowedPhotoMimeType, uploadPhoto } from "../lib/upload";
+import { requireHiveAccess, requireRequestUser } from "../lib/permissions";
+import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
 
@@ -28,6 +30,8 @@ router.get("/hives/:hiveId/photos", requireAuth, async (req, res): Promise<void>
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId);
+  if (!access) return;
   const photos = await db
     .select()
     .from(photosTable)
@@ -42,14 +46,22 @@ router.post("/hives/:hiveId/photos", requireAuth, uploadPhoto.single("photo"), a
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId, "editor");
+  if (!access) return;
 
   const file = req.file;
   if (!file) {
     res.status(400).json({ error: "Kein Foto hochgeladen" });
     return;
   }
+  if (!isAllowedPhotoMimeType(file.mimetype)) {
+    await deleteUploadedFile(file.path);
+    res.status(400).json({ error: "Ungültiger Foto-Dateityp" });
+    return;
+  }
 
-  const user = (req as any).user;
+  const user = await requireRequestUser(req, res);
+  if (!user) return;
   const analysis = mockAnalysis();
 
   const [photo] = await db
@@ -66,6 +78,15 @@ router.post("/hives/:hiveId/photos", requireAuth, uploadPhoto.single("photo"), a
       analysisConfidence: analysis.confidence,
     })
     .returning();
+  await recordAuditEvent({
+    action: "photo.upload",
+    entityType: "photo",
+    entityId: photo.id,
+    hiveId: params.data.hiveId,
+    actorUserId: user.id,
+    metadata: { filename: photo.filename, analysisHealth: photo.analysisHealth },
+    req,
+  });
 
   res.status(201).json(photo);
 });

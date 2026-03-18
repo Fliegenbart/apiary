@@ -3,6 +3,8 @@ import { eq, desc, inArray } from "drizzle-orm";
 import { db, harvestsTable, hivesTable, hiveMembersTable } from "@workspace/db";
 import { CreateHarvestBody, CreateHarvestParams, ListHiveHarvestsParams } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
+import { requireHiveAccess, requireRequestUser } from "../lib/permissions";
+import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
 
@@ -12,6 +14,8 @@ router.get("/hives/:hiveId/harvests", requireAuth, async (req, res): Promise<voi
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId);
+  if (!access) return;
   const harvests = await db
     .select()
     .from(harvestsTable)
@@ -28,12 +32,15 @@ router.post("/hives/:hiveId/harvests", requireAuth, async (req, res): Promise<vo
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const access = await requireHiveAccess(req, res, params.data.hiveId, "editor");
+  if (!access) return;
   const parsed = CreateHarvestBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const user = (req as any).user;
+  const user = await requireRequestUser(req, res);
+  if (!user) return;
   const [harvest] = await db
     .insert(harvestsTable)
     .values({
@@ -44,11 +51,21 @@ router.post("/hives/:hiveId/harvests", requireAuth, async (req, res): Promise<vo
     .returning();
 
   const [hive] = await db.select().from(hivesTable).where(eq(hivesTable.id, harvest.hiveId));
+  await recordAuditEvent({
+    action: "harvest.create",
+    entityType: "harvest",
+    entityId: harvest.id,
+    hiveId: harvest.hiveId,
+    actorUserId: user.id,
+    metadata: { amount: harvest.amount, quality: harvest.quality },
+    req,
+  });
   res.status(201).json({ ...harvest, hiveName: hive?.name || null });
 });
 
 router.get("/harvests", requireAuth, async (req, res): Promise<void> => {
-  const user = (req as any).user;
+  const user = await requireRequestUser(req, res);
+  if (!user) return;
   const ownHives = await db.select({ id: hivesTable.id, name: hivesTable.name }).from(hivesTable).where(eq(hivesTable.userId, user.id));
   const memberEntries = await db.select().from(hiveMembersTable).where(eq(hiveMembersTable.userId, user.id));
   const allHiveIds = [...new Set([...ownHives.map((h) => h.id), ...memberEntries.map((m) => m.hiveId)])];

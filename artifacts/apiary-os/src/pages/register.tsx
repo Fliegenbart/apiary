@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useRegister } from "@workspace/api-client-react";
+import { getGetMeQueryOptions, useRegister } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Input, Button } from "@/components/ui";
 import { Leaf } from "lucide-react";
 
 export default function Register() {
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
   const register = useRegister();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -17,6 +19,7 @@ export default function Register() {
     setError("");
     try {
       await register.mutateAsync({ data: { name, email, password } });
+      await queryClient.fetchQuery(getGetMeQueryOptions());
       setLocation("/");
     } catch (err: any) {
       setError("Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut.");

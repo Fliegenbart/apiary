@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useLogin } from "@workspace/api-client-react";
+import { getGetMeQueryOptions, useLogin } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Input, Button } from "@/components/ui";
 import { Leaf } from "lucide-react";
 
 export default function Login() {
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
   const login = useLogin();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,6 +18,7 @@ export default function Login() {
     setError("");
     try {
       await login.mutateAsync({ data: { email, password } });
+      await queryClient.fetchQuery(getGetMeQueryOptions());
       setLocation("/");
     } catch (err: any) {
       setError("Login fehlgeschlagen. Bitte überprüfen Sie Ihre Daten.");

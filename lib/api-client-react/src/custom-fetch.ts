@@ -8,6 +8,9 @@ export type BodyType<T> = T;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
+const baseUrl = import.meta.env.PROD
+  ? "https://apia-full-stack.replit.app/api"
+  : "/api";
 
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
@@ -29,6 +32,26 @@ function resolveUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
   if (isUrl(input)) return input.toString();
   return input.url;
+}
+
+function resolveRequestTarget(input: RequestInfo | URL): RequestInfo | URL {
+  const url = resolveUrl(input);
+
+  if (!import.meta.env.PROD || !url.startsWith("/api")) {
+    return input;
+  }
+
+  const resolvedUrl = `${baseUrl}${url.slice("/api".length)}`;
+
+  if (isRequest(input)) {
+    return new Request(resolvedUrl, input);
+  }
+
+  if (isUrl(input)) {
+    return new URL(resolvedUrl);
+  }
+
+  return resolvedUrl;
 }
 
 function mergeHeaders(...sources: Array<HeadersInit | undefined>): Headers {
@@ -275,15 +298,19 @@ export async function customFetch<T = unknown>(
   input: RequestInfo | URL,
   options: CustomFetchOptions = {},
 ): Promise<T> {
+  const requestTarget = resolveRequestTarget(input);
   const { responseType = "auto", headers: headersInit, ...init } = options;
 
-  const method = resolveMethod(input, init.method);
+  const method = resolveMethod(requestTarget, init.method);
 
   if (init.body != null && (method === "GET" || method === "HEAD")) {
     throw new TypeError(`customFetch: ${method} requests cannot have a body.`);
   }
 
-  const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
+  const headers = mergeHeaders(
+    isRequest(requestTarget) ? requestTarget.headers : undefined,
+    headersInit,
+  );
 
   if (
     typeof init.body === "string" &&
@@ -297,9 +324,14 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  const requestInfo = { method, url: resolveUrl(input) };
+  const requestInfo = { method, url: resolveUrl(requestTarget) };
 
-  const response = await fetch(input, { ...init, method, headers, credentials: "include" });
+  const response = await fetch(requestTarget, {
+    ...init,
+    method,
+    headers,
+    credentials: "include",
+  });
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

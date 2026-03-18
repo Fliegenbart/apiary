@@ -55,6 +55,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     res.status(401).json({ error: "Sitzung abgelaufen" });
     return;
   }
-  (req as any).user = user;
+  req.user = user;
   next();
 }

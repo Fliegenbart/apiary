@@ -1,18 +1,24 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { useListHives, useListMembers, useInviteMember, useCreateInviteLink, useRemoveMember } from "@workspace/api-client-react";
+import { useGetMe, useListHives, useListMembers, useInviteMember, useCreateInviteLink, useRemoveMember, getListMembersQueryKey } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout";
 import { Card, Button, Badge, Dialog, Input } from "@/components/ui";
 import { ArrowLeft, UserPlus, Link as LinkIcon, Mail, Trash2 } from "lucide-react";
 
 export default function Community() {
+  const { data: currentUser } = useGetMe();
   const { data: hives } = useListHives();
   const [selectedHiveId, setSelectedHiveId] = useState<number | null>(null);
   
   // We just take the first hive for demonstration if none selected, or let user pick.
   const activeHiveId = selectedHiveId || (hives?.[0]?.id ?? 0);
   
-  const { data: members, refetch: refetchMembers } = useListMembers(activeHiveId, { query: { enabled: !!activeHiveId }});
+  const { data: members, refetch: refetchMembers } = useListMembers(activeHiveId || 1, {
+    query: {
+      enabled: !!activeHiveId,
+      queryKey: getListMembersQueryKey(activeHiveId || 1),
+    },
+  });
   const inviteMember = useInviteMember();
   const createLink = useCreateInviteLink();
   const removeMember = useRemoveMember();
@@ -21,8 +27,12 @@ export default function Community() {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [generatedLink, setGeneratedLink] = useState("");
 
+  const currentMembership = members?.find((m) => m.userEmail === currentUser?.email);
+  const canManageMembers = currentMembership?.role === "owner" || currentMembership?.role === "admin";
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageMembers) return;
     await inviteMember.mutateAsync({ hiveId: activeHiveId, data: { email: inviteEmail, role: "editor" } });
     refetchMembers();
     setIsInviteOpen(false);
@@ -30,11 +40,13 @@ export default function Community() {
   };
 
   const handleGenerateLink = async () => {
+    if (!canManageMembers) return;
     const res = await createLink.mutateAsync({ hiveId: activeHiveId, data: { role: "viewer" } });
     setGeneratedLink(`${window.location.origin}/invite/${res.token}`);
   };
 
   const handleRemove = async (memberId: number) => {
+    if (!canManageMembers) return;
     if(confirm("Mitglied wirklich entfernen?")) {
       await removeMember.mutateAsync({ hiveId: activeHiveId, memberId });
       refetchMembers();
@@ -67,9 +79,15 @@ export default function Community() {
         )}
 
         <div className="flex gap-3 mb-8">
-          <Button onClick={() => setIsInviteOpen(true)} className="flex-1 text-sm"><UserPlus className="w-4 h-4 mr-2" /> Per E-Mail</Button>
-          <Button onClick={handleGenerateLink} variant="outline" className="flex-1 text-sm bg-white"><LinkIcon className="w-4 h-4 mr-2" /> Link erstellen</Button>
+          <Button onClick={() => setIsInviteOpen(true)} disabled={!canManageMembers || !activeHiveId} className="flex-1 text-sm"><UserPlus className="w-4 h-4 mr-2" /> Per E-Mail</Button>
+          <Button onClick={handleGenerateLink} disabled={!canManageMembers || !activeHiveId} variant="outline" className="flex-1 text-sm bg-white"><LinkIcon className="w-4 h-4 mr-2" /> Link erstellen</Button>
         </div>
+
+        {!canManageMembers && activeHiveId ? (
+          <p className="text-xs text-muted-foreground mb-6">
+            Sie haben nur Leserechte für dieses Volk. Teamverwaltung ist für Owner/Admins reserviert.
+          </p>
+        ) : null}
 
         {generatedLink && (
           <Card className="mb-8 p-4 bg-green-50 border-green-200">
@@ -93,7 +111,7 @@ export default function Community() {
                   <p className="text-xs text-muted-foreground capitalize">{m.role}</p>
                 </div>
               </div>
-              {m.role !== 'owner' && (
+              {canManageMembers && m.role !== 'owner' && (
                 <button onClick={() => handleRemove(m.id)} className="p-2 text-destructive hover:bg-destructive/10 rounded-full transition-colors">
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -108,7 +126,7 @@ export default function Community() {
         <form onSubmit={handleInvite} className="space-y-4">
           <Input type="email" label="E-Mail Adresse" placeholder="imker@beispiel.de" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} />
           <p className="text-xs text-muted-foreground">Der Benutzer erhält Bearbeitungsrechte für dieses Volk.</p>
-          <Button type="submit" size="lg" className="mt-4" isLoading={inviteMember.isPending}><Mail className="w-4 h-4 mr-2"/> Einladung senden</Button>
+          <Button type="submit" size="lg" className="mt-4" isLoading={inviteMember.isPending} disabled={!canManageMembers}><Mail className="w-4 h-4 mr-2"/> Einladung senden</Button>
         </form>
       </Dialog>
     </AppLayout>

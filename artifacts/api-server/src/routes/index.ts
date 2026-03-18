@@ -12,6 +12,7 @@ import membersRouter from "./members";
 import conditionsRouter from "./conditions";
 import learnRouter from "./learn";
 import businessRouter from "./business";
+import auditRouter from "./audit";
 
 const router: IRouter = Router();
 
@@ -25,6 +26,7 @@ router.use(photosRouter);
 router.use(voiceNotesRouter);
 router.use(harvestsRouter);
 router.use(membersRouter);
+router.use(auditRouter);
 router.use(conditionsRouter);
 router.use(learnRouter);
 router.use(businessRouter);
