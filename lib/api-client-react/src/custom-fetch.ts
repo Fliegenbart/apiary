@@ -8,9 +8,7 @@ export type BodyType<T> = T;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
-const baseUrl = import.meta.env.PROD
-  ? "https://apia-full-stack.replit.app/api"
-  : "/api";
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "/api";
 
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
@@ -37,11 +35,15 @@ function resolveUrl(input: RequestInfo | URL): string {
 function resolveRequestTarget(input: RequestInfo | URL): RequestInfo | URL {
   const url = resolveUrl(input);
 
-  if (!import.meta.env.PROD || !url.startsWith("/api")) {
+  if (!url.startsWith("/api")) {
     return input;
   }
 
-  const resolvedUrl = `${baseUrl}${url.slice("/api".length)}`;
+  if (!import.meta.env.PROD && !import.meta.env.VITE_API_BASE_URL) {
+    return input;
+  }
+
+  const resolvedUrl = `${apiBaseUrl}${url.slice("/api".length)}`;
 
   if (isRequest(input)) {
     return new Request(resolvedUrl, input);
