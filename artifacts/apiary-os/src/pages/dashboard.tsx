@@ -12,6 +12,7 @@ export default function Dashboard() {
   const { data: hives, isLoading } = useListHives();
   const queryClient = useQueryClient();
   const createHive = useCreateHive();
+  const hiveList = Array.isArray(hives) ? hives : [];
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newHive, setNewHive] = useState({
@@ -30,12 +31,12 @@ export default function Dashboard() {
     setNewHive({ name: "", location: "", strength: "Mittel", status: "Aktiv", notes: "" });
   };
 
-  const totalHives = hives?.length || 0;
-  const activeHives = hives?.filter((hive) => hive.status === "Aktiv")?.length || 0;
+  const totalHives = hiveList.length;
+  const activeHives = hiveList.filter((hive) => hive.status === "Aktiv").length;
   const needsAttention =
-    hives?.filter(
+    hiveList.filter(
       (hive) => !hive.lastInspection || new Date(hive.lastInspection).getTime() < Date.now() - 14 * 24 * 60 * 60 * 1000,
-    )?.length || 0;
+    ).length;
   const healthRate = totalHives ? Math.round((activeHives / totalHives) * 100) : 0;
   const rawFirstName = user?.name?.split(" ")[0] || "Imker";
   const firstName = ["apiary", "apiaryos", "apiary os"].includes(rawFirstName.toLowerCase()) ? "Imker" : rawFirstName;
@@ -148,7 +149,7 @@ export default function Dashboard() {
             </Button>
           </div>
 
-          {hives?.length === 0 ? (
+          {hiveList.length === 0 ? (
             <Card className="space-y-5 px-6 py-8 text-center">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[1.75rem] bg-secondary-container text-primary">
                 <Leaf className="h-8 w-8" />
@@ -166,7 +167,7 @@ export default function Dashboard() {
             </Card>
           ) : (
             <div className="space-y-4">
-              {hives?.map((hive) => {
+              {hiveList.map((hive) => {
                 const overdue =
                   !hive.lastInspection ||
                   new Date(hive.lastInspection).getTime() < Date.now() - 14 * 24 * 60 * 60 * 1000;

@@ -9,6 +9,7 @@ export type BodyType<T> = T;
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "/api";
+const HTML_MEDIA_TYPES = new Set(["text/html", "application/xhtml+xml"]);
 
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
@@ -30,6 +31,16 @@ function resolveUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
   if (isUrl(input)) return input.toString();
   return input.url;
+}
+
+function isApiUrl(url: string): boolean {
+  if (url.startsWith("/api")) return true;
+
+  try {
+    return new URL(url, "http://localhost").pathname.startsWith("/api");
+  } catch {
+    return false;
+  }
 }
 
 function resolveRequestTarget(input: RequestInfo | URL): RequestInfo | URL {
@@ -106,6 +117,15 @@ function stripBom(text: string): string {
 function looksLikeJson(text: string): boolean {
   const trimmed = text.trimStart();
   return trimmed.startsWith("{") || trimmed.startsWith("[");
+}
+
+function looksLikeHtml(text: string): boolean {
+  const trimmed = text.trimStart().toLowerCase();
+  return (
+    trimmed.startsWith("<!doctype html") ||
+    trimmed.startsWith("<html") ||
+    trimmed.startsWith("<body")
+  );
 }
 
 function getStringField(value: unknown, key: string): string | undefined {
@@ -296,6 +316,33 @@ async function parseSuccessBody(
   }
 }
 
+async function assertApiSuccessResponse(
+  response: Response,
+  responseType: "json" | "text" | "blob" | "auto",
+  requestInfo: { method: string; url: string },
+): Promise<void> {
+  if (!isApiUrl(requestInfo.url)) return;
+  if (responseType === "blob") return;
+  if (hasNoBody(response, requestInfo.method)) return;
+
+  const mediaType = getMediaType(response.headers);
+  if (isJsonMediaType(mediaType)) return;
+
+  const preview = stripBom(await response.clone().text());
+  if (!looksLikeHtml(preview) && !HTML_MEDIA_TYPES.has(mediaType ?? "")) {
+    return;
+  }
+
+  const snippet = truncate(preview.replace(/\s+/g, " "), 160);
+
+  throw new Error(
+    "Die App erreicht den API-Server nicht richtig. " +
+      "Statt API-Daten kam eine HTML-Seite zurück. " +
+      "Prüfe VITE_API_BASE_URL oder ob der API-Server läuft." +
+      (snippet ? ` Antwort: ${snippet}` : ""),
+  );
+}
+
 export async function customFetch<T = unknown>(
   input: RequestInfo | URL,
   options: CustomFetchOptions = {},
@@ -339,6 +386,8 @@ export async function customFetch<T = unknown>(
     const errorData = await parseErrorBody(response, method);
     throw new ApiError(response, errorData, requestInfo);
   }
+
+  await assertApiSuccessResponse(response, responseType, requestInfo);
 
   return (await parseSuccessBody(response, responseType, requestInfo)) as T;
 }

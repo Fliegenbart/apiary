@@ -47,3 +47,10 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# local tooling output
+.playwright-cli/
+artifacts/apiary-os/build/
+artifacts/apiary-os/build-live/
+artifacts/apiary-os/build-proxy/
+pnpm-lock 2.yaml

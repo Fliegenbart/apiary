@@ -6,6 +6,24 @@ import { Input, Button, Card } from "@/components/ui";
 import { ArrowRight, Leaf, ShieldCheck, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 
+function getLoginErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const normalized = error.message.toLowerCase();
+
+    if (
+      normalized.includes("api-server") ||
+      normalized.includes("html-seite") ||
+      normalized.includes("failed to fetch") ||
+      normalized.includes("networkerror") ||
+      normalized.includes("load failed")
+    ) {
+      return "Die App erreicht den Server noch nicht. Starte zuerst den API-Server und baue die iPhone-App dann neu.";
+    }
+  }
+
+  return "Login fehlgeschlagen. Bitte überprüfe deine Daten.";
+}
+
 export default function Login() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -14,19 +32,16 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const autoDemoLogin = import.meta.env.VITE_DEMO_AUTOMATIC_LOGIN === "true";
-  console.log("[ApiaryOS] login page mounted", { autoDemoLogin });
 
   const performLogin = async (emailAddress: string, secret: string) => {
     setError("");
     try {
-      console.log("[ApiaryOS] login request", { email: emailAddress });
       await login.mutateAsync({ data: { email: emailAddress, password: secret } });
       await new Promise((resolve) => window.setTimeout(resolve, 400));
       await queryClient.fetchQuery(getGetMeQueryOptions());
       setLocation("/");
-    } catch (err: any) {
-      console.error("[ApiaryOS] login failed", err);
-      setError("Login fehlgeschlagen. Bitte überprüfen Sie Ihre Daten.");
+    } catch (err: unknown) {
+      setError(getLoginErrorMessage(err));
     }
   };
 
@@ -41,14 +56,12 @@ export default function Login() {
     let cancelled = false;
 
     const run = async () => {
-      console.log("[ApiaryOS] auto demo login starting");
       setEmail("demo@apiary.os");
       setPassword("demo1234");
       await new Promise((resolve) => window.setTimeout(resolve, 250));
 
       if (cancelled) return;
       await performLogin("demo@apiary.os", "demo1234");
-      console.log("[ApiaryOS] auto demo login completed");
     };
 
     void run();
@@ -108,7 +121,7 @@ export default function Login() {
               <Input
                 type="email"
                 label="E-Mail-Adresse"
-                placeholder="name@domain.com"
+                placeholder="name@beispiel.de"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

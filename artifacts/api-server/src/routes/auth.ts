@@ -8,7 +8,7 @@ import { recordAuditEvent } from "../lib/audit";
 
 const router: IRouter = Router();
 const isProduction = process.env.NODE_ENV === "production";
-const sessionSameSite: CookieOptions["sameSite"] = "none";
+const sessionSameSite: CookieOptions["sameSite"] = isProduction ? "none" : "lax";
 const sessionCookieOptions: CookieOptions = {
   httpOnly: true,
   secure: isProduction,
