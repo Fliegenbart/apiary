@@ -1,35 +1,30 @@
 {
-  "name": "apiary-os-mobile",
-  "private": true,
-  "version": "0.1.0",
-  "type": "module",
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
   "scripts": {
-    "dev": "concurrently -n api,web -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
-    "dev:client": "vite",
-    "dev:server": "node --watch server/index.js",
-    "server": "node server/index.js",
-    "start": "node server/index.js",
-    "build": "vite build",
-    "preview": "vite preview",
-    "cap:sync": "npm run build && npx cap sync",
-    "ios:add": "npx cap add ios",
-    "ios:open": "npx cap open ios"
+    "local:setup": "pnpm run local:db:create && pnpm run local:db:push && pnpm run local:db:seed",
+    "local:db:create": "sh -c 'createdb apiary_os 2>/dev/null || true'",
+    "local:db:push": "DATABASE_URL=postgresql:///apiary_os pnpm --filter @workspace/db run push",
+    "local:db:seed": "DATABASE_URL=postgresql:///apiary_os pnpm --filter @workspace/scripts run seed",
+    "local:api": "DATABASE_URL=postgresql:///apiary_os PORT=3100 pnpm --filter @workspace/api-server dev",
+    "local:web": "VITE_API_PROXY_TARGET=http://127.0.0.1:3100 pnpm --filter @workspace/apiary-os dev",
+    "ios:dev:sync": "CAPACITOR_SERVER_URL=http://127.0.0.1:4173 pnpm --filter @workspace/apiary-os exec cap sync ios",
+    "ios:release:sync": "pnpm --filter @workspace/apiary-os exec cap sync ios",
+    "ios:release:prepare": "sh -c 'test -n \"$VITE_API_BASE_URL\" || { echo \"VITE_API_BASE_URL fehlt. Beispiel: VITE_API_BASE_URL=https://api.deinedomain.de/api pnpm run ios:release:prepare\" >&2; exit 1; }; pnpm --filter @workspace/apiary-os run ios:prepare && pnpm --filter @workspace/apiary-os exec cap sync ios'",
+    "ios:prepare:local": "VITE_API_BASE_URL=http://127.0.0.1:3100/api pnpm --filter @workspace/apiary-os run ios:prepare",
+    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+    "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },
-  "dependencies": {
-    "@capacitor/camera": "^8.0.2",
-    "@capacitor/cli": "^8.2.0",
-    "@capacitor/core": "^8.2.0",
-    "@capacitor/ios": "^8.2.0",
-    "@lgicc/capacitor-voice-recorder": "^6.0.11",
-    "express": "^5.2.1",
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1",
-    "react-router-dom": "^7.13.1"
-  },
+  "private": true,
   "devDependencies": {
-    "@vitejs/plugin-react": "^5.0.0",
-    "concurrently": "^9.2.1",
-    "vite": "^7.1.3",
-    "vite-plugin-pwa": "^1.2.0"
+    "@esbuild/darwin-arm64": "0.27.3",
+    "@rollup/rollup-darwin-arm64": "^4.59.0",
+    "@tailwindcss/oxide-darwin-arm64": "4.2.1",
+    "lightningcss-darwin-arm64": "1.31.1",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2"
   }
 }

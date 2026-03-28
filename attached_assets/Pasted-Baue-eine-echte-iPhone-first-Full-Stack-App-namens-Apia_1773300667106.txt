@@ -1,0 +1,146 @@
+Baue eine echte, iPhone-first Full-Stack-App namens "Apiary OS" fuer urbane Imker. Die App soll modern, hochwertig und produktionsnah wirken, nicht wie ein Hackathon-Demo-Projekt. Ziel ist eine mobile Web-App, die spaeter leicht als iPhone-App mit Capacitor/Xcode verpackt werden kann.
+
+Tech-Stack:
+- Frontend: React + Vite + React Router
+- Backend: Node.js + Express
+- Datenbank: SQLite
+- Styling: eigenes CSS mit Design-Tokens/CSS-Variablen, kein UI-Kit-Zwang
+- Architektur: modular, sauber getrennte Komponenten/Screens/API-Layer, keine riesige Monolith-Datei
+
+Produktidee:
+Die App hilft Imkern dabei, Bienenvölker, Durchsichten, Behandlungen, Ernten, Teamzugriffe, Wetterbedingungen und Lerninhalte zentral zu verwalten. Fokus liegt auf schneller mobiler Nutzung auf dem iPhone.
+
+Wichtige UX-Anforderungen:
+- iPhone-first Layout, optimiert fuer 390px Breite
+- Bottom Navigation mit 5 Bereichen
+- starke mobile Karten, Sheets, Segmented Tabs, Sticky Actions
+- helle, warme, naturnahe Farbwelt mit hochwertigem Editorial-Look
+- keine generische Admin-Oberflaeche
+- deutsche UI-Texte
+- leere Zustände, Ladezustände, Fehlerzustände und Erfolgsmeldungen sauber umsetzen
+- Formulare als controlled React forms
+- lokale Datumslogik statt UTC-Fehlern
+- sauberes State- und Timer-Cleanup
+
+Hauptbereiche der App:
+1. Dashboard
+- Uebersicht aller Völker
+- Karten mit Volkname, Standort, Staerke, letzte Durchsicht
+- kleine Sensor-Trends fuer Gewicht, Temperatur und Luftfeuchtigkeit
+- Warnungen wie „Durchsicht ueberfaellig“ oder „Schwarmhinweis“
+
+2. Hive Detail
+- Detailseite pro Volk mit Tabs:
+  - Log / Notizen
+  - Behandlungen
+  - Koenigin / Historie
+  - Kamera-Analyse
+  - Sensoren
+  - Sprachmemos
+  - Honig / Ernten
+- Notizen anlegen
+- Behandlung eintragen
+- Koenigin-Daten anzeigen
+- Honigernten anzeigen
+
+3. Kamera-Analyse
+- Foto eines Brutrahmens aufnehmen oder hochladen
+- Bild auf dem Server speichern
+- Backend liefert zunaechst eine glaubwuerdige mock AI-Analyse zurueck:
+  - health
+  - brood
+  - varroa
+  - issues
+  - confidence
+- Analyse muss pro Volk gespeichert werden
+- Historische Fotos mit Analyse anzeigen
+
+4. Sprachmemos
+- Sprachmemo pro Volk aufnehmen oder Datei hochladen
+- Audio auf dem Server speichern
+- Dauer, Datum und Audio-Player anzeigen
+- robustes Recording-State-Handling vorbereiten
+
+5. Behandlungsplaner
+- Screen mit allen geplanten und erledigten Behandlungen ueber alle Völker hinweg
+- nach Datum sortiert
+- Status „planned“ und „done“
+
+6. Wetter / Bedingungen
+- einfacher Conditions-Screen mit wetterbezogenen Infos fuer Bienenarbeit
+- Demo-Daten genuegen, aber Struktur soll spaeter an echte API anschliessbar sein
+
+7. Lernen
+- Lernscreen mit Tipps, Saisonhinweisen, Nectar Calendar oder Aufgabenlisten
+
+8. Community / Team
+- Hive-Mitglieder und Rollen
+- Rollen: owner, admin, editor, viewer
+- Einladen per E-Mail
+- Invite-Link generieren
+- Invite annehmen
+- Rechte im UI beachten:
+  - viewer = read only
+  - editor = Inhalte pflegen
+  - admin/owner = Mitglieder verwalten
+
+9. Business / Honig
+- kleine Verkaufs-/Ernte-Uebersicht
+- Honigernten, Kunden oder Umsatz als einfache strukturierte Demo-Daten
+
+10. Auth
+- Registrierung
+- Login
+- Logout
+- Session-basiert
+- geschuetzte API-Endpunkte
+- Account-Loeschung direkt in der App
+
+Backend-Anforderungen:
+- REST API mit JSON
+- SQLite mit sauberem Schema
+- Tabellen fuer:
+  - users
+  - sessions
+  - hives
+  - hive_members
+  - notes
+  - treatments
+  - queen_history
+  - voice_notes
+  - photos
+  - invite_links
+  - urban_checks oder checklist items
+- Seed-Daten fuer Demo-Accounts und Beispiel-Völker
+- Medien-Uploads fuer Fotos und Audio lokal speichern
+- statisches Ausliefern der Uploads
+- einfache, saubere Passwort-Hashing-Logik
+
+Routing:
+- /
+- /planner
+- /conditions
+- /learn
+- /community
+- /business
+- /hives/:hiveId
+- /invite/:token
+
+Wichtige Qualitätsregeln:
+- keine riesige App.jsx mit allem drin
+- Komponenten und Screens sauber trennen
+- API-Aufrufe in eigenes lib/api Modul
+- Utilities fuer Datum/Formatierung auslagern
+- keine document.getElementById Hacks
+- keine unkontrollierten Interval-/Timeout-Leaks
+- gut lesbarer, produktionsnaher Code
+
+Bitte liefere:
+1. den kompletten lauffaehigen Code
+2. eine sinnvolle Projektstruktur
+3. Seed-Daten
+4. kurze README mit Startanleitung
+5. schoene Beispielinhalte, damit die App direkt hochwertig wirkt
+
+Wichtig:
+Starte nicht mit Erklaerungen oder einer Theorie. Erstelle direkt das Projekt und implementiere die App.
