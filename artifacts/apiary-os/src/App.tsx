@@ -40,8 +40,16 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-background">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen w-full bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4 rounded-[2rem] bg-surface-container-lowest px-6 py-8 shadow-[0_20px_40px_rgba(27,28,25,0.08)]">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl honey-gradient text-white shadow-[0_18px_36px_rgba(6,27,14,0.22)]">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+          <div className="text-center">
+            <p className="font-sans text-lg font-semibold text-on-surface">Apiary OS</p>
+            <p className="text-sm text-on-surface-variant">Wir laden deine Daten.</p>
+          </div>
+        </div>
       </div>
     );
   }
@@ -55,8 +63,13 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
 function PageLoader() {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background">
-      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+    <div className="min-h-screen w-full bg-background flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4 rounded-[2rem] bg-surface-container-lowest px-6 py-8 shadow-[0_20px_40px_rgba(27,28,25,0.08)]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl honey-gradient text-white shadow-[0_18px_36px_rgba(6,27,14,0.22)]">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+        <p className="font-sans text-lg font-semibold text-on-surface">Apiary OS</p>
+      </div>
     </div>
   );
 }

@@ -1,51 +1,176 @@
 import { useGetLearnContent } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout";
-import { Card, Badge } from "@/components/ui";
-import { BookOpen, Sprout, Snowflake, Sun } from "lucide-react";
+import { Badge, Card } from "@/components/ui";
+import { BookOpen, CloudSun, Snowflake, Sprout, SunMedium } from "lucide-react";
 import { motion } from "framer-motion";
+
+const seasonalTips = [
+  {
+    title: "Frühjahrsfütterung",
+    description: "Unterstütze das Wachstum des Volkes nach kalten Nächten.",
+    icon: Sprout,
+  },
+  {
+    title: "Varroa-Kontrollen",
+    description: "Halte die Durchsichten kurz und regelmäßig.",
+    icon: SunMedium,
+  },
+  {
+    title: "Wintervorbereitung",
+    description: "Bereite Vorräte und Schutz vor dem Frost vor.",
+    icon: Snowflake,
+  },
+];
 
 export default function Learn() {
   const { data: content, isLoading } = useGetLearnContent();
 
-  if (isLoading) return <AppLayout><div className="flex h-screen items-center justify-center"><div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" /></div></AppLayout>;
+  if (isLoading) {
+    return (
+      <AppLayout>
+        <div className="flex min-h-[70vh] items-center justify-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  const featured = content?.[0];
+  const rest = content?.slice(1) || [];
+  const categories = [
+    "Alle",
+    ...new Set((content || []).map((item) => item.category).filter((category): category is string => Boolean(category))),
+  ].slice(0, 5);
 
   return (
     <AppLayout>
-      <div className="p-6 pt-12">
-        <header className="mb-8">
-          <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center text-primary mb-4">
-            <BookOpen className="w-6 h-6" />
+      <div className="space-y-6 px-5 pt-6 pb-8">
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex h-14 w-14 items-center justify-center rounded-[1.5rem] bg-secondary-container text-primary shadow-[0_16px_32px_rgba(27,28,25,0.08)]">
+              <BookOpen className="h-6 w-6" />
+            </div>
+            <Badge variant="outline">Wissensbereich</Badge>
           </div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">Akademie</h1>
-          <p className="text-muted-foreground mt-2">Wissen, Tipps und saisonale Aufgaben für Ihre Imkerei.</p>
-        </header>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Lernen</p>
+            <h1 className="mt-2 font-sans text-4xl font-bold tracking-tight text-primary">Wissen für den Alltag</h1>
+            <p className="mt-2 max-w-[22rem] text-balance text-sm leading-6 text-on-surface-variant">
+              Schnelle Tipps und passende Aufgaben für deine nächste Durchsicht.
+            </p>
+          </div>
+        </section>
 
-        <div className="grid gap-6">
-          {content?.map((item, i) => (
-            <motion.div key={item.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
-              <Card className="overflow-hidden border-none shadow-md">
-                <div className="h-32 bg-stone-100 flex items-center justify-center relative overflow-hidden">
-                   {/* Abstract background representation */}
-                  <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]" />
-                  {item.season === 'Frühling' && <Sprout className="w-12 h-12 text-emerald-500 relative z-10" />}
-                  {item.season === 'Sommer' && <Sun className="w-12 h-12 text-amber-500 relative z-10" />}
-                  {item.season === 'Winter' && <Snowflake className="w-12 h-12 text-blue-400 relative z-10" />}
-                  {!item.season && <BookOpen className="w-12 h-12 text-stone-400 relative z-10" />}
-                </div>
-                <div className="p-5">
-                  <div className="flex justify-between items-center mb-3">
-                    <Badge variant="outline" className="text-[10px] uppercase tracking-wider">{item.category}</Badge>
-                    {item.season && <span className="text-xs font-medium text-muted-foreground">{item.season}</span>}
+        {featured && (
+          <Card className="overflow-hidden p-0 shadow-[0_24px_60px_rgba(27,28,25,0.08)]">
+            <div className="relative h-44 overflow-hidden bg-[linear-gradient(135deg,#1b3022_0%,#596156_55%,#ffba35_100%)]">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.22),transparent_30%)]" />
+              <div className="absolute bottom-4 left-4 right-4">
+                <Badge className="bg-white/15 text-white" variant="outline">
+                  Für heute wichtig
+                </Badge>
+              </div>
+            </div>
+            <div className="space-y-4 p-5">
+              <div className="flex items-center justify-between gap-3">
+                <Badge variant="outline">{featured.category}</Badge>
+                {featured.season ? <span className="text-sm font-medium text-on-surface-variant">{featured.season}</span> : null}
+              </div>
+              <h2 className="font-sans text-3xl font-semibold leading-tight text-on-surface">{featured.title}</h2>
+              <p className="text-sm leading-6 text-on-surface-variant line-clamp-3">{featured.content}</p>
+              <button className="text-sm font-semibold text-primary hover:underline">Öffnen →</button>
+            </div>
+          </Card>
+        )}
+
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Themen</p>
+              <h2 className="mt-1 font-sans text-3xl font-bold text-primary">Themen</h2>
+            </div>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {categories.map((category) => (
+              <span
+                key={category}
+                className="whitespace-nowrap rounded-full bg-surface-container-low px-4 py-2 text-xs font-semibold text-on-surface-variant"
+              >
+                {category}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Saisonale Tipps</p>
+              <h2 className="mt-1 font-sans text-3xl font-bold text-primary">Heute dran</h2>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {seasonalTips.map((tip) => {
+              const Icon = tip.icon;
+
+              return (
+                <Card key={tip.title} className="space-y-4 p-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary-container text-primary">
+                    <Icon className="h-4 w-4" />
                   </div>
-                  <h3 className="text-xl font-serif font-bold mb-2 leading-tight">{item.title}</h3>
-                  <p className="text-sm text-foreground/80 leading-relaxed line-clamp-3">{item.content}</p>
-                  
-                  <button className="mt-4 text-primary text-sm font-medium hover:underline">Weiterlesen →</button>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+                  <div className="space-y-1">
+                    <h3 className="font-sans text-lg font-semibold text-on-surface">{tip.title}</h3>
+                    <p className="text-sm leading-6 text-on-surface-variant">{tip.description}</p>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="space-y-4 pb-8">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Artikel</p>
+              <h2 className="mt-1 font-sans text-3xl font-bold text-primary">Artikel</h2>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {rest.map((item, index) => {
+              const icon = item.season === "Frühling" ? Sprout : item.season === "Winter" ? Snowflake : CloudSun;
+              const Icon = icon;
+
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.06 }}
+                >
+                  <Card className="overflow-hidden p-0">
+                    <div className="relative h-36 bg-[linear-gradient(135deg,#f5f3ee_0%,#dde5d7_55%,#f0eee9_100%)]">
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.55),transparent_28%)]" />
+                      <div className="absolute left-4 top-4 rounded-full bg-white/80 p-3 text-primary shadow-sm backdrop-blur-md">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                    </div>
+                    <div className="space-y-3 p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <Badge variant="outline">{item.category}</Badge>
+                        {item.season ? <span className="text-sm text-on-surface-variant">{item.season}</span> : null}
+                      </div>
+                      <h3 className="font-sans text-2xl font-semibold leading-tight text-on-surface">{item.title}</h3>
+                      <p className="text-sm leading-6 text-on-surface-variant line-clamp-3">{item.content}</p>
+                      <button className="text-sm font-semibold text-primary hover:underline">Öffnen →</button>
+                    </div>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </AppLayout>
   );

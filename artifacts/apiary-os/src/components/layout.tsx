@@ -15,31 +15,34 @@ export function BottomNav() {
   ];
 
   return (
-    <div className="fixed bottom-0 w-full glass-nav pb-safe pt-2 px-2 z-30 md:max-w-md md:left-1/2 md:-translate-x-1/2 md:border-x md:rounded-t-3xl shadow-[0_-10px_40px_rgb(0,0,0,0.05)]">
-      <div className="flex justify-around items-center h-16">
+    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-md px-3 pb-3">
+      <div className="glass-nav rounded-t-[2rem] rounded-b-[1.5rem] px-2 pt-3">
+        <div className="flex h-16 items-center justify-around">
         {items.map((item) => {
           const isActive = location === item.path || (item.path !== "/" && location.startsWith(item.path));
           const Icon = item.icon;
           return (
-            <Link key={item.path} href={item.path} className="flex flex-col items-center justify-center w-full h-full relative group">
-              <div className={cn(
-                "p-1.5 rounded-xl transition-all duration-300 relative z-10",
-                isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-              )}>
-                <Icon className={cn("w-6 h-6 transition-transform duration-300", isActive && "scale-110")} strokeWidth={isActive ? 2.5 : 2} />
-              </div>
+              <Link key={item.path} href={item.path} className="group relative flex h-full w-full items-center justify-center">
               <span className={cn(
-                "text-[10px] font-medium transition-all duration-300",
-                isActive ? "text-primary opacity-100" : "text-muted-foreground opacity-70"
+                "absolute top-1 left-1/2 h-1 w-6 -translate-x-1/2 rounded-full bg-primary transition-all duration-300",
+                isActive ? "opacity-100" : "opacity-0"
+              )} />
+              <div className={cn(
+                "relative z-10 flex flex-col items-center justify-center gap-1 rounded-full px-3 py-2 transition-all duration-300",
+                isActive ? "bg-surface-container-lowest text-primary shadow-[0_12px_25px_rgba(27,28,25,0.08)]" : "text-on-surface-variant group-hover:bg-surface-container-low group-hover:text-on-surface"
               )}>
-                {item.label}
-              </span>
-              {isActive && (
-                <div className="absolute top-0 w-10 h-1 bg-primary rounded-full blur-[2px] opacity-40 animate-in fade-in zoom-in" />
-              )}
+                <Icon className={cn("h-5 w-5 transition-transform duration-300", isActive && "scale-110")} strokeWidth={isActive ? 2.5 : 2} />
+                <span className={cn(
+                  "text-[10px] font-semibold tracking-wide transition-all duration-300",
+                  isActive ? "text-primary" : "text-on-surface-variant/80"
+                )}>
+                  {item.label}
+                </span>
+              </div>
             </Link>
           );
         })}
+        </div>
       </div>
     </div>
   );
@@ -47,8 +50,9 @@ export function BottomNav() {
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background md:bg-stone-100 flex justify-center">
-      <div className="w-full md:max-w-md bg-background min-h-screen relative shadow-2xl overflow-x-hidden flex flex-col pb-24">
+    <div className="relative flex min-h-screen justify-center overflow-hidden bg-background">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,186,53,0.18),transparent_24%),radial-gradient(circle_at_bottom_left,rgba(89,97,86,0.12),transparent_26%),linear-gradient(180deg,#fbf9f4_0%,#f8f5ee_100%)]" />
+      <div className="relative flex min-h-screen w-full max-w-md flex-col overflow-x-hidden bg-transparent pb-44">
         {children}
         <BottomNav />
       </div>
