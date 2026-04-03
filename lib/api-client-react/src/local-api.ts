@@ -15,6 +15,7 @@ import type {
   Conditions,
   CreateHiveBody,
   CreateInviteLinkBody,
+  CreateNeighborhoodLogBody,
   CreateNoteBody,
   Hive,
   HiveMember,
@@ -23,18 +24,23 @@ import type {
   LearnItem,
   LoginBody,
   MessageResponse,
+  NeighborhoodLog,
   Note,
   Photo,
   QueenRecord,
   RegisterBody,
   Treatment,
+  UpdateHiveBody,
   UpdateTreatmentBody,
   UploadPhotoBody,
+  UploadVoiceNoteBody,
+  VoiceNote,
 } from "./generated/api.schemas";
 import type { BodyType, ErrorType } from "./custom-fetch";
 import {
   createLocalHive,
   createLocalInviteLink,
+  createLocalNeighborhoodLog,
   createLocalNote,
   getLocalBusinessOverview,
   getLocalConditions,
@@ -43,19 +49,24 @@ import {
   getLocalMe,
   inviteLocalMember,
   listLocalHiveAuditEvents,
+  listLocalNeighborhoodLogs,
   listLocalHiveTreatments,
   listLocalHives,
   listLocalMembers,
   listLocalNotes,
   listLocalPhotos,
   listLocalQueenHistory,
+  listLocalRecentNotes,
   listLocalTreatments,
+  listLocalVoiceNotes,
   loginLocalUser,
   logoutLocalUser,
   registerLocalUser,
   removeLocalMember,
+  updateLocalHive,
   updateLocalTreatment,
   uploadLocalPhoto,
+  uploadLocalVoiceNote,
   type HiveAuditEvent,
 } from "./local-store";
 
@@ -286,6 +297,27 @@ export function useGetHive<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
+export const useUpdateHive = <TError = ErrorType<void>, TContext = unknown>(
+  options?: LocalMutationOptions<
+    Awaited<ReturnType<typeof updateLocalHive>>,
+    { hiveId: number; data: BodyType<UpdateHiveBody> },
+    TError,
+    TContext
+  >,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateLocalHive>>,
+  TError,
+  { hiveId: number; data: BodyType<UpdateHiveBody> },
+  TContext
+> =>
+  useMutation(
+    makeMutationOptions(
+      ["local", "hives", "update"],
+      ({ hiveId, data }) => updateLocalHive(hiveId, data),
+      options,
+    ),
+  );
+
 export const getListMembersQueryKey = (hiveId: number) => ["local", "hives", hiveId, "members"] as const;
 
 export function useListMembers<
@@ -385,6 +417,27 @@ export function useListNotes<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
+export const getListRecentNotesQueryKey = () => ["local", "notes", "recent"] as const;
+
+export function useListRecentNotes<
+  TData = Awaited<ReturnType<typeof listLocalRecentNotes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: LocalQueryOptions<Awaited<ReturnType<typeof listLocalRecentNotes>>, TError>,
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = makeQueryOptions(
+    getListRecentNotesQueryKey(),
+    () => listLocalRecentNotes(),
+    options,
+  ) as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalRecentNotes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
 export const useCreateNote = <TError = ErrorType<void>, TContext = unknown>(
   options?: LocalMutationOptions<
     Awaited<ReturnType<typeof createLocalNote>>,
@@ -402,6 +455,50 @@ export const useCreateNote = <TError = ErrorType<void>, TContext = unknown>(
     makeMutationOptions(
       ["local", "notes", "create"],
       ({ hiveId, data }) => createLocalNote(hiveId, data),
+      options,
+    ),
+  );
+
+export const getListNeighborhoodLogsQueryKey = (hiveId: number) =>
+  ["local", "hives", hiveId, "neighborhood-logs"] as const;
+
+export function useListNeighborhoodLogs<
+  TData = Awaited<ReturnType<typeof listLocalNeighborhoodLogs>>,
+  TError = ErrorType<unknown>,
+>(
+  hiveId: number,
+  options?: LocalQueryOptions<Awaited<ReturnType<typeof listLocalNeighborhoodLogs>>, TError>,
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = makeQueryOptions(
+    getListNeighborhoodLogsQueryKey(hiveId),
+    () => listLocalNeighborhoodLogs(hiveId),
+    options,
+  ) as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalNeighborhoodLogs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const useCreateNeighborhoodLog = <TError = ErrorType<void>, TContext = unknown>(
+  options?: LocalMutationOptions<
+    Awaited<ReturnType<typeof createLocalNeighborhoodLog>>,
+    { hiveId: number; data: BodyType<CreateNeighborhoodLogBody> },
+    TError,
+    TContext
+  >,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createLocalNeighborhoodLog>>,
+  TError,
+  { hiveId: number; data: BodyType<CreateNeighborhoodLogBody> },
+  TContext
+> =>
+  useMutation(
+    makeMutationOptions(
+      ["local", "neighborhood-logs", "create"],
+      ({ hiveId, data }) => createLocalNeighborhoodLog(hiveId, data),
       options,
     ),
   );
@@ -498,6 +595,29 @@ export function useListPhotos<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
+export const getListVoiceNotesQueryKey = (hiveId: number) =>
+  ["local", "hives", hiveId, "voice-notes"] as const;
+
+export function useListVoiceNotes<
+  TData = Awaited<ReturnType<typeof listLocalVoiceNotes>>,
+  TError = ErrorType<unknown>,
+>(
+  hiveId: number,
+  options?: LocalQueryOptions<Awaited<ReturnType<typeof listLocalVoiceNotes>>, TError>,
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = makeQueryOptions(
+    getListVoiceNotesQueryKey(hiveId),
+    () => listLocalVoiceNotes(hiveId),
+    options,
+  ) as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalVoiceNotes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
 export const useUploadPhoto = <TError = ErrorType<void>, TContext = unknown>(
   options?: LocalMutationOptions<
     Awaited<ReturnType<typeof uploadLocalPhoto>>,
@@ -515,6 +635,27 @@ export const useUploadPhoto = <TError = ErrorType<void>, TContext = unknown>(
     makeMutationOptions(
       ["local", "photos", "upload"],
       ({ hiveId, data }) => uploadLocalPhoto(hiveId, data),
+      options,
+    ),
+  );
+
+export const useUploadVoiceNote = <TError = ErrorType<void>, TContext = unknown>(
+  options?: LocalMutationOptions<
+    Awaited<ReturnType<typeof uploadLocalVoiceNote>>,
+    { hiveId: number; data: BodyType<UploadVoiceNoteBody> },
+    TError,
+    TContext
+  >,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadLocalVoiceNote>>,
+  TError,
+  { hiveId: number; data: BodyType<UploadVoiceNoteBody> },
+  TContext
+> =>
+  useMutation(
+    makeMutationOptions(
+      ["local", "voice-notes", "upload"],
+      ({ hiveId, data }) => uploadLocalVoiceNote(hiveId, data),
       options,
     ),
   );
@@ -599,8 +740,10 @@ export type {
   HiveMember,
   InviteLink,
   LearnItem,
+  NeighborhoodLog,
   Note,
   Photo,
   QueenRecord,
   Treatment,
+  VoiceNote,
 };

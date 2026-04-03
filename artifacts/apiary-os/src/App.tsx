@@ -3,13 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2 } from "lucide-react";
 import { Suspense, lazy, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { HoneycombLoader } from "@/components/ui";
 
 const NotFound = lazy(() => import("@/pages/not-found"));
 const Login = lazy(() => import("@/pages/login"));
 const Register = lazy(() => import("@/pages/register"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Hives = lazy(() => import("@/pages/hives"));
 const HiveDetail = lazy(() => import("@/pages/hive-detail"));
 const Planner = lazy(() => import("@/pages/planner"));
 const Conditions = lazy(() => import("@/pages/conditions"));
@@ -66,15 +68,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   if (isLoading) {
     return (
       <div className="min-h-screen w-full bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4 rounded-[2rem] bg-surface-container-lowest px-6 py-8 shadow-[0_20px_40px_rgba(27,28,25,0.08)]">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl honey-gradient text-white shadow-[0_18px_36px_rgba(6,27,14,0.22)]">
-            <Loader2 className="h-6 w-6 animate-spin" />
-          </div>
-          <div className="text-center">
-            <p className="font-sans text-lg font-semibold text-on-surface">Apiary OS</p>
-            <p className="text-sm text-on-surface-variant">Wir laden deine Daten.</p>
-          </div>
-        </div>
+        <HoneycombLoader />
       </div>
     );
   }
@@ -86,53 +80,70 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function PageLoader() {
+function AppPageLoader() {
   return (
     <div className="min-h-screen w-full bg-background flex items-center justify-center">
-      <div className="flex flex-col items-center gap-4 rounded-[2rem] bg-surface-container-lowest px-6 py-8 shadow-[0_20px_40px_rgba(27,28,25,0.08)]">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl honey-gradient text-white shadow-[0_18px_36px_rgba(6,27,14,0.22)]">
-          <Loader2 className="h-6 w-6 animate-spin" />
-        </div>
-        <p className="font-sans text-lg font-semibold text-on-surface">Apiary OS</p>
-      </div>
+      <HoneycombLoader />
     </div>
   );
 }
 
-function Router() {
+function AnimatedPage({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<PageLoader />}>
-      <Switch>
-        <Route path="/login" component={Login} />
-        <Route path="/register" component={Register} />
-        
-        <Route path="/">
-          <AuthGuard><Dashboard /></AuthGuard>
-        </Route>
-        <Route path="/hives/:hiveId">
-          <AuthGuard><HiveDetail /></AuthGuard>
-        </Route>
-        <Route path="/planner">
-          <AuthGuard><Planner /></AuthGuard>
-        </Route>
-        <Route path="/conditions">
-          <AuthGuard><Conditions /></AuthGuard>
-        </Route>
-        <Route path="/learn">
-          <AuthGuard><Learn /></AuthGuard>
-        </Route>
-        <Route path="/more">
-          <AuthGuard><More /></AuthGuard>
-        </Route>
-        <Route path="/community">
-          <AuthGuard><Community /></AuthGuard>
-        </Route>
-        <Route path="/business">
-          <AuthGuard><Business /></AuthGuard>
-        </Route>
-        
-        <Route component={NotFound} />
-      </Switch>
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function Router() {
+  const [location] = useLocation();
+
+  return (
+    <Suspense fallback={<AppPageLoader />}>
+      <AnimatePresence mode="wait">
+        <AnimatedPage key={location}>
+          <Switch>
+            <Route path="/login" component={Login} />
+            <Route path="/register" component={Register} />
+
+            <Route path="/">
+              <AuthGuard><Dashboard /></AuthGuard>
+            </Route>
+            <Route path="/hives">
+              <AuthGuard><Hives /></AuthGuard>
+            </Route>
+            <Route path="/hives/:hiveId">
+              <AuthGuard><HiveDetail /></AuthGuard>
+            </Route>
+            <Route path="/planner">
+              <AuthGuard><Planner /></AuthGuard>
+            </Route>
+            <Route path="/conditions">
+              <AuthGuard><Conditions /></AuthGuard>
+            </Route>
+            <Route path="/learn">
+              <AuthGuard><Learn /></AuthGuard>
+            </Route>
+            <Route path="/more">
+              <AuthGuard><More /></AuthGuard>
+            </Route>
+            <Route path="/community">
+              <AuthGuard><Community /></AuthGuard>
+            </Route>
+            <Route path="/business">
+              <AuthGuard><Business /></AuthGuard>
+            </Route>
+
+            <Route component={NotFound} />
+          </Switch>
+        </AnimatedPage>
+      </AnimatePresence>
     </Suspense>
   );
 }

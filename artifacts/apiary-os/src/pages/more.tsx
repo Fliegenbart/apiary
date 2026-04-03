@@ -1,9 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { getGetMeQueryKey, useGetMe, useLogout } from "@workspace/api-client-react";
+import { motion } from "framer-motion";
 import { AppLayout } from "@/components/layout";
-import { Badge, Card, Button } from "@/components/ui";
-import { ChevronRight, LogOut, Settings, TrendingUp, UserCircle, Users, Sparkles } from "lucide-react";
+import { Badge, Button, Card } from "@/components/ui";
+import {
+  Bell,
+  ChevronRight,
+  CloudSun,
+  LogOut,
+  RadioTower,
+  Sparkles,
+  UserCircle,
+  BookOpen,
+} from "lucide-react";
 
 export default function More() {
   const queryClient = useQueryClient();
@@ -18,109 +28,119 @@ export default function More() {
 
   const menuItems = [
     {
-      icon: Users,
-      label: "Gemeinschaft & Team",
-      desc: "Personen einladen und Rechte vergeben",
       href: "/community",
-      color: "text-primary",
-      bg: "bg-secondary-container",
+      icon: RadioTower,
+      label: "Nachbarschaft",
+      description: "Einträge, Gäste und Umfeld",
+      tint: "bg-secondary-container",
     },
     {
-      icon: TrendingUp,
-      label: "Betriebsübersicht",
-      desc: "Ernte, Umsatz und Verkauf ansehen",
-      href: "/business",
-      color: "text-primary",
-      bg: "bg-tertiary-fixed",
+      href: "/conditions",
+      icon: CloudSun,
+      label: "Heute draußen",
+      description: "Wetter, Tracht und Tagesgefühl",
+      tint: "bg-tertiary-fixed",
+    },
+    {
+      href: "/learn",
+      icon: BookOpen,
+      label: "Saison & Wissen",
+      description: "Hinweise und Wissen",
+      tint: "bg-surface-container-high",
     },
   ];
 
   return (
     <AppLayout>
       <div className="space-y-6 px-5 pt-6 pb-8">
-        <section className="relative overflow-hidden rounded-[2rem] bg-primary-container p-6 text-white shadow-[0_24px_60px_rgba(6,27,14,0.22)]">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,186,53,0.18),transparent_26%)]" />
-          <div className="relative flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/65">Konto</p>
-              <h1 className="mt-3 font-sans text-4xl font-bold tracking-tight text-white">Mehr für deinen Alltag</h1>
-              <p className="mt-2 max-w-[20rem] text-sm leading-6 text-white/80">
-                Hier findest du dein Profil, deine Werkzeuge und deine Einstellungen.
-              </p>
+        <motion.section
+          className="space-y-4"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+        >
+          <div className="flex items-center gap-4">
+            <div className="flex h-[74px] w-[74px] items-center justify-center rounded-full bg-secondary-container text-primary text-2xl font-bold">
+              {user?.name?.charAt(0) || "?"}
             </div>
-            <div className="rounded-full bg-white/10 p-3 text-tertiary-fixed-dim backdrop-blur-md">
-              <Sparkles className="h-5 w-5" />
+            <div className="min-w-0 flex-1">
+              <p className="text-overline text-secondary">Profil</p>
+              <h1 className="truncate text-headline text-on-surface">{user?.name}</h1>
+              <p className="mt-1 truncate text-sm text-on-surface-variant">{user?.email}</p>
+              <Badge variant="gold" className="mt-2">
+                SummSumm lokal
+              </Badge>
             </div>
           </div>
-        </section>
 
-        <Card className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-[1.5rem] bg-secondary-container text-primary">
-            <UserCircle className="h-8 w-8" />
-          </div>
-          <div className="min-w-0 flex-1">
+          <Card variant="glass" className="space-y-2 p-5">
             <div className="flex items-center gap-2">
-              <h2 className="truncate font-sans text-2xl font-semibold text-on-surface">{user?.name}</h2>
-              <Badge variant="outline">Hauptimker</Badge>
+              <Sparkles className="h-4 w-4 text-accent" />
+              <p className="font-semibold text-on-surface">Mehr</p>
             </div>
-            <p className="mt-1 truncate text-sm text-on-surface-variant">{user?.email}</p>
-          </div>
-        </Card>
+            <p className="text-sm leading-6 text-on-surface-variant">
+              Hier findest du die Bereiche, die nicht unten in der Navigation liegen.
+            </p>
+          </Card>
+        </motion.section>
 
         <section className="space-y-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Gemeinschaft</p>
-              <h2 className="mt-1 font-sans text-3xl font-bold text-primary">Team und Auswertung</h2>
-          </div>
-
-          <div className="space-y-3">
+          <p className="text-overline text-secondary">Weitere Bereiche</p>
+          <Card variant="outlined" className="overflow-hidden p-0">
             {menuItems.map((item) => (
-              <Link key={item.label} href={item.href} className="block">
-                <Card className="p-4 transition-all active:scale-[0.985]">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className={`flex h-12 w-12 items-center justify-center rounded-[1.25rem] ${item.bg} ${item.color}`}>
-                        <item.icon className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-on-surface">{item.label}</h3>
-                        <p className="text-sm text-on-surface-variant">{item.desc}</p>
-                      </div>
+              <Link key={item.href} href={item.href} className="block border-b border-outline-variant/15 last:border-b-0">
+                <div className="flex items-center justify-between gap-4 px-5 py-4">
+                  <div className="flex items-center gap-4">
+                    <div className={`flex h-11 w-11 items-center justify-center rounded-[1rem] ${item.tint} text-primary`}>
+                      <item.icon className="h-5 w-5" />
                     </div>
-                    <ChevronRight className="h-5 w-5 text-on-surface-variant/50" />
+                    <div>
+                      <p className="font-semibold text-on-surface">{item.label}</p>
+                      <p className="text-xs text-on-surface-variant">{item.description}</p>
+                    </div>
                   </div>
-                </Card>
+                  <ChevronRight className="h-5 w-5 text-on-surface-variant/40" />
+                </div>
               </Link>
             ))}
-          </div>
+          </Card>
         </section>
 
         <section className="space-y-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Einstellungen</p>
-            <h2 className="mt-1 font-sans text-3xl font-bold text-primary">App-Einstellungen</h2>
-          </div>
-
-          <Card className="p-4">
-            <div className="flex items-center justify-between gap-4">
+          <p className="text-overline text-secondary">Dieses Gerät</p>
+          <Card variant="outlined" className="p-0 overflow-hidden">
+            <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-outline-variant/15">
               <div className="flex items-center gap-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-[1.25rem] bg-surface-container-low text-on-surface-variant">
-                  <Settings className="h-6 w-6" />
+                <div className="flex h-11 w-11 items-center justify-center rounded-[1rem] bg-surface-container-low text-on-surface-variant">
+                  <Bell className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-on-surface">Benachrichtigungen</h3>
-                  <p className="text-sm text-on-surface-variant">Meldungen und Aktualisierungen verwalten</p>
+                  <p className="font-semibold text-on-surface">Erinnerungen</p>
+                  <p className="text-xs text-on-surface-variant">Benachrichtigungen und Ruhezeiten kommen später dazu</p>
                 </div>
               </div>
-              <span className="text-xs font-semibold uppercase tracking-[0.24em] text-secondary">Bald</span>
+              <Badge variant="outline">Später</Badge>
+            </div>
+            <div className="flex items-center gap-4 px-5 py-4">
+              <div className="flex h-11 w-11 items-center justify-center rounded-[1rem] bg-surface-container-low text-on-surface-variant">
+                <UserCircle className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-semibold text-on-surface">Lokal zuerst</p>
+                <p className="text-xs text-on-surface-variant">Deine Daten bleiben weiter auf diesem Gerät</p>
+              </div>
             </div>
           </Card>
         </section>
 
-        <Button onClick={handleLogout} variant="danger" size="lg" className="mt-4">
-          <LogOut className="h-4 w-4" />
-          Abmelden
-        </Button>
+        <div className="pt-4">
+          <Button onClick={handleLogout} variant="ghost" size="lg" className="!text-error !font-semibold">
+            <LogOut className="h-4 w-4" />
+            Auf diesem Gerät abmelden
+          </Button>
+        </div>
+
+        <p className="pb-2 text-center text-xs text-on-surface-variant/50">SummSumm v1.0</p>
       </div>
     </AppLayout>
   );

@@ -14,7 +14,7 @@ async function seed() {
     .insert(usersTable)
     .values({
       name: "Max Imker",
-      email: "demo@apiary.os",
+      email: "demo@summsumm.app",
       passwordHash: hashPassword("demo1234"),
     })
     .onConflictDoNothing()
@@ -148,7 +148,7 @@ async function seed() {
   ]);
 
   console.log("Seed complete!");
-  console.log("Login: demo@apiary.os / demo1234");
+  console.log("Login: demo@summsumm.app / demo1234");
   process.exit(0);
 }
 

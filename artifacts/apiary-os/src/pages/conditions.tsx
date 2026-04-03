@@ -1,7 +1,7 @@
 import { useGetConditions } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout";
-import { Card } from "@/components/ui";
-import { CloudRain, Droplets, Flower2, Sparkles, SunMedium, Thermometer, Wind } from "lucide-react";
+import { Card, Badge, SectionHeader, StatValue, PageLoader } from "@/components/ui";
+import { CloudRain, Droplets, Flower2, SunMedium, Wind } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Conditions() {
@@ -10,9 +10,7 @@ export default function Conditions() {
   if (isLoading) {
     return (
       <AppLayout>
-        <div className="flex min-h-[70vh] items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        </div>
+        <PageLoader />
       </AppLayout>
     );
   }
@@ -22,81 +20,66 @@ export default function Conditions() {
   return (
     <AppLayout>
       <div className="space-y-6 px-5 pt-6 pb-8">
-        <section className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#061b0e_0%,#1b3022_55%,#3c2800_100%)] p-6 text-white shadow-[0_24px_60px_rgba(6,27,14,0.22)]">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,186,53,0.18),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.12),transparent_32%)]" />
-          <div className="relative flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/65">Aktuelle Bedingungen</p>
-              <h1 className="mt-3 font-sans text-4xl font-bold tracking-tight text-white">
-                {cond.description}
-              </h1>
-              <p className="mt-2 text-sm text-white/80">Heute lohnen sich kurze Kontrollen und kleine Arbeiten am Volk.</p>
+        {/* ── Atmospheric hero ── */}
+        <motion.section
+          className="relative overflow-hidden rounded-[2rem] p-6 shadow-[0_24px_60px_rgba(245,230,208,0.3)]"
+          style={{
+            background: "linear-gradient(160deg, #f5e6d0 0%, #e8d5b8 30%, #c9dde6 70%, #b8cdd9 100%)",
+          }}
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.4),transparent_40%)]" />
+          <div className="relative">
+            <div className="flex items-start justify-between gap-4">
+              <p className="text-overline text-on-surface/60">Heute draußen</p>
+              <Badge variant="gold">{cond.nectarFlow} Tracht</Badge>
             </div>
-            <div className="rounded-full bg-white/10 p-3 text-tertiary-fixed-dim backdrop-blur-md">
-              <Sparkles className="h-5 w-5" />
+
+            <div className="mt-4">
+              <span className="font-sans text-8xl font-extrabold tracking-[-0.04em] leading-none text-on-surface/90">
+                {cond.temperature}°
+              </span>
             </div>
+
+            <p className="mt-3 text-lg font-medium text-on-surface/70">{cond.description}</p>
+            <p className="mt-1 text-sm text-on-surface/50">
+              So fühlt es sich heute draußen an und was dazu gerade gut passt.
+            </p>
           </div>
+        </motion.section>
 
-          <div className="mt-6 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/65">Temperatur</p>
-              <div className="mt-1 flex items-end gap-2">
-                <span className="font-sans text-6xl font-semibold leading-none">{cond.temperature}°</span>
-              </div>
-            </div>
-            <div className="rounded-[1.5rem] bg-white/10 px-4 py-3 text-right backdrop-blur-md">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/65">Tracht</p>
-              <p className="mt-1 font-sans text-2xl font-semibold text-white">{cond.nectarFlow}</p>
-            </div>
+        {/* ── Vitals strip ── */}
+        <Card variant="filled" className="flex items-center divide-x divide-outline-variant/20 p-0">
+          <div className="flex-1 px-4 py-4">
+            <StatValue label="Feuchte" value={`${cond.humidity}%`} accent="secondary" />
           </div>
-        </section>
+          <div className="flex-1 px-4 py-4">
+            <StatValue label="Wind" value={`${cond.windSpeed} km/h`} accent="primary" />
+          </div>
+          <div className="flex-1 px-4 py-4">
+            <StatValue label="Gefühlt" value={`${cond.temperature}°`} accent="tertiary" />
+          </div>
+        </Card>
 
-        <section className="grid gap-4 sm:grid-cols-3">
-          <Card className="space-y-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary-container text-primary">
-              <Droplets className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Luftfeuchtigkeit</p>
-              <p className="mt-1 font-sans text-3xl font-semibold text-on-surface">{cond.humidity}%</p>
-            </div>
-          </Card>
-          <Card className="space-y-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-fixed text-primary">
-              <Wind className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Wind</p>
-              <p className="mt-1 font-sans text-3xl font-semibold text-on-surface">{cond.windSpeed} km/h</p>
-            </div>
-          </Card>
-          <Card className="space-y-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-tertiary-fixed text-primary">
-              <Thermometer className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Gefühlte Temperatur</p>
-              <p className="mt-1 font-sans text-3xl font-semibold text-on-surface">{cond.temperature}°</p>
-            </div>
-          </Card>
-        </section>
-
+        {/* ── Recommendation ── */}
         <section className="space-y-4">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Hinweis für Imker</p>
-              <h2 className="mt-1 font-sans text-3xl font-bold text-primary">Was du heute tun solltest</h2>
-            </div>
-          </div>
+          <SectionHeader overline="Hinweis" title="Was heute passt" />
 
-          <Card className="overflow-hidden p-0">
-            <div className="border-l-4 border-l-primary bg-surface-container-low px-5 py-5">
+          <Card variant="warm" className="overflow-hidden border-l-4 border-l-accent p-0">
+            <div className="px-5 py-5">
               <div className="flex gap-4">
-                <div className="mt-0.5 rounded-full bg-secondary-container p-3 text-primary">
-                  <Flower2 className="h-5 w-5" />
+                <div className="relative mt-0.5">
+                  <div className="rounded-full bg-tertiary-fixed p-3 text-on-tertiary-fixed-variant">
+                    <Flower2 className="h-5 w-5" />
+                  </div>
+                  <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent animate-pulse-gold" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-sans text-xl font-semibold text-on-surface">Tracht: {cond.nectarFlow}</h3>
+                  <h3 className="font-sans text-xl font-semibold text-on-surface">
+                    Tracht: {cond.nectarFlow}
+                  </h3>
                   <p className="text-sm leading-6 text-on-surface-variant">{cond.recommendation}</p>
                 </div>
               </div>
@@ -104,42 +87,45 @@ export default function Conditions() {
           </Card>
         </section>
 
+        {/* ── Compact 5-day forecast strip ── */}
         <section className="space-y-4 pb-8">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">Vorhersage</p>
-            <h2 className="mt-1 font-sans text-3xl font-bold text-primary">Vorschau</h2>
-          </div>
+          <SectionHeader overline="Nächste Tage" title="Vorschau" />
 
-          <div className="space-y-3">
-            {cond.forecast.map((day, index) => (
-              <motion.div
-                key={day.day}
-                initial={{ opacity: 0, x: -18 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.08 }}
-              >
-                <Card className="p-0">
-                  <div className="flex items-center justify-between gap-3 px-4 py-4">
-                    <div className="w-24">
+          <Card variant="outlined" className="p-0 overflow-hidden">
+            <div className="divide-y divide-outline-variant/15">
+              {cond.forecast.map((day, index) => {
+                const isRainy = day.icon.includes("rain");
+                return (
+                  <motion.div
+                    key={day.day}
+                    className="flex items-center justify-between gap-3 px-5 py-3.5"
+                    style={{
+                      backgroundColor: index % 2 === 0 ? "transparent" : "rgba(240,238,233,0.4)",
+                    }}
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.06 }}
+                  >
+                    <div className="w-20">
                       <p className="font-semibold text-on-surface">{day.day}</p>
-                      <p className="text-xs text-on-surface-variant">{day.icon}</p>
                     </div>
-                    <div className="flex items-center justify-center">
-                      {day.icon.includes("rain") ? (
-                        <CloudRain className="h-5 w-5 text-primary" />
+                    <div className="flex items-center gap-2">
+                      {isRainy ? (
+                        <CloudRain className="h-5 w-5 text-secondary" />
                       ) : (
-                        <SunMedium className="h-5 w-5 text-tertiary-fixed-dim" />
+                        <SunMedium className="h-5 w-5 text-accent" />
                       )}
+                      <span className="text-xs text-on-surface-variant">{day.icon}</span>
                     </div>
-                    <div className="flex w-24 items-center justify-end gap-2">
+                    <div className="flex w-20 items-center justify-end gap-2">
                       <span className="font-semibold text-on-surface">{day.tempHigh}°</span>
-                      <span className="text-on-surface-variant">{day.tempLow}°</span>
+                      <span className="text-sm text-on-surface-variant/60">{day.tempLow}°</span>
                     </div>
-                  </div>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </Card>
         </section>
       </div>
     </AppLayout>

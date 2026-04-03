@@ -4,7 +4,7 @@ import Capacitor
 final class AppViewController: CAPBridgeViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 251 / 255, green: 249 / 255, blue: 244 / 255, alpha: 1)
+        view.backgroundColor = UIColor(red: 15 / 255, green: 12 / 255, blue: 9 / 255, alpha: 1)
     }
 
     override func viewDidLayoutSubviews() {

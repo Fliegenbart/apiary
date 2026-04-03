@@ -1,8 +1,8 @@
-# Apiary OS
+# SummSumm
 
 ## Overview
 
-Apiary OS is a full-stack mobile-first web application for urban beekeepers. It helps manage bee colonies (hives), inspections, treatments, harvests, team members, and learning content. Built with an iPhone-first design (390px width optimized).
+SummSumm is a full-stack mobile-first app for urban beekeepers. It helps manage colonies, field checks, harvests, team members, neighborhood context, and seasonal knowledge in a calmer, more premium iPhone-first experience.
 
 ## Stack
 
@@ -28,7 +28,7 @@ artifacts-monorepo/
 │   │   ├── src/routes/      # Route handlers: auth, hives, notes, treatments, queen, photos, voice-notes, harvests, members, conditions, learn, business
 │   │   └── src/lib/         # Auth helpers, upload config
 │   └── apiary-os/           # React + Vite frontend (iPhone-first)
-│       ├── src/pages/       # Login, Register, Dashboard, HiveDetail, Planner, Conditions, Learn, More, Community, Business
+│       ├── src/pages/       # Login, Register, Heute, Völker, HiveDetail, Checks, Umfeld, Wissen, Mehr, Nachbarschaft, Honig
 │       ├── src/components/  # Shared UI components (ui.tsx, layout.tsx)
 │       └── src/lib/         # Utilities (cn, formatDate)
 ├── lib/
@@ -46,15 +46,15 @@ artifacts-monorepo/
 ## Key Features
 
 1. **Authentication** - Register, login, logout, account deletion (session/cookie based)
-2. **Dashboard** - Overview of all hives with sensor data, warnings
-3. **Hive Detail** - Tabs for log/notes, treatments, queen history, media (photos + AI analysis)
-4. **Treatment Planner** - Cross-hive treatment tracking with status
+2. **Heute** - Daily companion view with weather, recent notes, priorities, and seasonal hints
+3. **Hive Detail** - Story-driven hive profile with location context, notes, treatments, queen history, photos, and voice notes
+4. **Checks** - Cross-hive care tracking with calmer planning language
 5. **Camera Analysis** - Upload brood frame photos, get mock AI analysis
 6. **Voice Memos** - Record/upload audio memos per hive
 7. **Weather/Conditions** - Demo weather data for beekeeping
-8. **Learning** - Tips, seasonal hints, nectar calendar
-9. **Community/Team** - Hive member management, roles (owner/admin/editor/viewer), invite links
-10. **Business** - Harvest/revenue overview with demo data
+8. **Saison & Wissen** - Tips, seasonal hints, nectar calendar
+9. **Nachbarschaft/Team** - Hive member management, invite links, and neighborhood notes
+10. **Honig** - Harvest and provenance-oriented overview with demo data
 
 ## Database Schema
 
@@ -62,7 +62,7 @@ Tables: users, sessions, hives, hive_members, notes, treatments, queen_history, 
 
 ## Demo Account
 
-- Email: `demo@apiary.os`
+- Email: `demo@summsumm.app`
 - Password: `demo1234`
 
 ## Key Commands

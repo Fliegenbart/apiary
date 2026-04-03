@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Api
   version: 0.1.0
-  description: Apiary OS API
+  description: SummSumm API
 servers:
   - url: /api
     description: Base API path
@@ -29,6 +29,8 @@ tags:
     description: Hive team members
   - name: invites
     description: Invite links
+  - name: neighborhood
+    description: Neighborhood communication logs
   - name: conditions
     description: Weather conditions
   - name: learn
@@ -245,6 +247,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Note"
+
+  /hives/{hiveId}/neighborhood-logs:
+    get:
+      operationId: listNeighborhoodLogs
+      tags: [neighborhood]
+      summary: List neighborhood logs for a hive
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      responses:
+        "200":
+          description: List of neighborhood logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NeighborhoodLog"
+    post:
+      operationId: createNeighborhoodLog
+      tags: [neighborhood]
+      summary: Create a neighborhood log
+      parameters:
+        - $ref: "#/components/parameters/HiveId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNeighborhoodLogBody"
+      responses:
+        "201":
+          description: Neighborhood log created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NeighborhoodLog"
 
   /hives/{hiveId}/treatments:
     get:
@@ -721,6 +759,26 @@ components:
           type: ["number", "null"]
         humidity:
           type: ["number", "null"]
+        siteType:
+          type: ["string", "null"]
+        sunExposure:
+          type: ["string", "null"]
+        windProtection:
+          type: ["string", "null"]
+        waterSource:
+          type: ["string", "null"]
+        sensitiveArea:
+          type: ["string", "null"]
+        neighborNotes:
+          type: ["string", "null"]
+        siteDescription:
+          type: ["string", "null"]
+        publicCardEnabled:
+          type: boolean
+        publicCardTitle:
+          type: ["string", "null"]
+        publicCardBody:
+          type: ["string", "null"]
         userId:
           type: integer
         createdAt:
@@ -732,6 +790,7 @@ components:
         - location
         - strength
         - status
+        - publicCardEnabled
         - userId
         - createdAt
 
@@ -747,6 +806,26 @@ components:
         status:
           type: string
         notes:
+          type: ["string", "null"]
+        siteType:
+          type: ["string", "null"]
+        sunExposure:
+          type: ["string", "null"]
+        windProtection:
+          type: ["string", "null"]
+        waterSource:
+          type: ["string", "null"]
+        sensitiveArea:
+          type: ["string", "null"]
+        neighborNotes:
+          type: ["string", "null"]
+        siteDescription:
+          type: ["string", "null"]
+        publicCardEnabled:
+          type: boolean
+        publicCardTitle:
+          type: ["string", "null"]
+        publicCardBody:
           type: ["string", "null"]
       required:
         - name
@@ -774,6 +853,26 @@ components:
           type: ["number", "null"]
         humidity:
           type: ["number", "null"]
+        siteType:
+          type: ["string", "null"]
+        sunExposure:
+          type: ["string", "null"]
+        windProtection:
+          type: ["string", "null"]
+        waterSource:
+          type: ["string", "null"]
+        sensitiveArea:
+          type: ["string", "null"]
+        neighborNotes:
+          type: ["string", "null"]
+        siteDescription:
+          type: ["string", "null"]
+        publicCardEnabled:
+          type: boolean
+        publicCardTitle:
+          type: ["string", "null"]
+        publicCardBody:
+          type: ["string", "null"]
 
     Note:
       type: object
@@ -807,6 +906,47 @@ components:
         type:
           type: string
       required:
+        - content
+
+    NeighborhoodLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        hiveId:
+          type: integer
+        userId:
+          type: integer
+        kind:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - hiveId
+        - userId
+        - kind
+        - title
+        - content
+        - createdAt
+
+    CreateNeighborhoodLogBody:
+      type: object
+      properties:
+        kind:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+      required:
+        - kind
+        - title
         - content
 
     Treatment:

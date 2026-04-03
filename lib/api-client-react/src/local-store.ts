@@ -4,6 +4,7 @@ import type {
   Conditions,
   CreateHiveBody,
   CreateInviteLinkBody,
+  CreateNeighborhoodLogBody,
   CreateNoteBody,
   Hive,
   HiveMember,
@@ -12,6 +13,7 @@ import type {
   LearnItem,
   LoginBody,
   MessageResponse,
+  NeighborhoodLog,
   Note,
   Photo,
   ProductStat,
@@ -19,8 +21,11 @@ import type {
   RegisterBody,
   SaleRecord,
   Treatment,
+  UpdateHiveBody,
   UpdateTreatmentBody,
+  UploadVoiceNoteBody,
   UploadPhotoBody,
+  VoiceNote,
 } from "./generated/api.schemas";
 import {
   createPhotoAssetKey,
@@ -57,9 +62,11 @@ type IdBucket =
   | "treatment"
   | "queen"
   | "photo"
+  | "voiceNote"
   | "inviteLink"
   | "audit"
-  | "sale";
+  | "sale"
+  | "neighborhoodLog";
 
 type LocalState = {
   users: LocalUser[];
@@ -70,8 +77,10 @@ type LocalState = {
   treatments: Array<Treatment & { createdAt: string; plannedDate: string; completedDate?: string | null }>;
   queenHistory: Array<QueenRecord & { createdAt: string; introduced: string }>;
   photos: LocalPhoto[];
+  voiceNotes: LocalVoiceNote[];
   inviteLinks: Array<InviteLink & { createdAt: string; expiresAt: string }>;
   sales: Array<SaleRecord & { date: string }>;
+  neighborhoodLogs: Array<NeighborhoodLog & { createdAt: string }>;
   auditEvents: HiveAuditEvent[];
   nextIds: Record<IdBucket, number>;
 };
@@ -104,6 +113,11 @@ export type LocalPhoto = Photo & {
   storageKey?: string | null;
   analysisStatus?: LocalPhotoAnalysisStatus | null;
   analysisError?: string | null;
+};
+
+export type LocalVoiceNote = VoiceNote & {
+  createdAt: string;
+  storageKey?: string | null;
 };
 
 const STORAGE_KEY = "apiary-os.local-state.v2";
@@ -157,8 +171,10 @@ function createEmptyState(): LocalState {
     treatments: [],
     queenHistory: [],
     photos: [],
+    voiceNotes: [],
     inviteLinks: [],
     sales: [],
+    neighborhoodLogs: [],
     auditEvents: [],
     nextIds: {
       user: 1,
@@ -168,9 +184,11 @@ function createEmptyState(): LocalState {
       treatment: 1,
       queen: 1,
       photo: 1,
+      voiceNote: 1,
       inviteLink: 1,
       audit: 1,
       sale: 1,
+      neighborhoodLog: 1,
     },
   };
 }
@@ -201,14 +219,30 @@ function normalizeState(input: unknown): LocalState {
   return {
     users: Array.isArray(raw.users) ? raw.users : base.users,
     sessionUserId: typeof raw.sessionUserId === "number" ? raw.sessionUserId : null,
-    hives: Array.isArray(raw.hives) ? raw.hives : base.hives,
+    hives: Array.isArray(raw.hives)
+      ? raw.hives.map((hive) => ({
+          ...hive,
+          siteType: typeof hive?.siteType === "string" ? hive.siteType : null,
+          sunExposure: typeof hive?.sunExposure === "string" ? hive.sunExposure : null,
+          windProtection: typeof hive?.windProtection === "string" ? hive.windProtection : null,
+          waterSource: typeof hive?.waterSource === "string" ? hive.waterSource : null,
+          sensitiveArea: typeof hive?.sensitiveArea === "string" ? hive.sensitiveArea : null,
+          neighborNotes: typeof hive?.neighborNotes === "string" ? hive.neighborNotes : null,
+          siteDescription: typeof hive?.siteDescription === "string" ? hive.siteDescription : null,
+          publicCardEnabled: typeof hive?.publicCardEnabled === "boolean" ? hive.publicCardEnabled : false,
+          publicCardTitle: typeof hive?.publicCardTitle === "string" ? hive.publicCardTitle : null,
+          publicCardBody: typeof hive?.publicCardBody === "string" ? hive.publicCardBody : null,
+        }))
+      : base.hives,
     members: Array.isArray(raw.members) ? raw.members : base.members,
     notes: Array.isArray(raw.notes) ? raw.notes : base.notes,
     treatments: Array.isArray(raw.treatments) ? raw.treatments : base.treatments,
     queenHistory: Array.isArray(raw.queenHistory) ? raw.queenHistory : base.queenHistory,
     photos: Array.isArray(raw.photos) ? raw.photos : base.photos,
+    voiceNotes: Array.isArray(raw.voiceNotes) ? raw.voiceNotes : base.voiceNotes,
     inviteLinks: Array.isArray(raw.inviteLinks) ? raw.inviteLinks : base.inviteLinks,
     sales: Array.isArray(raw.sales) ? raw.sales : base.sales,
+    neighborhoodLogs: Array.isArray(raw.neighborhoodLogs) ? raw.neighborhoodLogs : base.neighborhoodLogs,
     auditEvents: Array.isArray(raw.auditEvents) ? raw.auditEvents : base.auditEvents,
     nextIds: {
       ...base.nextIds,
@@ -267,6 +301,11 @@ function nextId(state: LocalState, bucket: IdBucket): number {
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+function trimOptionalText(value: string | null | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
 }
 
 function publicUser(user: LocalUser): AuthUser {
@@ -751,9 +790,19 @@ export async function createLocalHive(data: CreateHiveBody): Promise<Hive> {
       status: data.status?.trim() || "Aktiv",
       notes: data.notes?.trim() || null,
       lastInspection: null,
-      weight: 32,
-      temperature: 34,
-      humidity: 61,
+      weight: null,
+      temperature: null,
+      humidity: null,
+      siteType: trimOptionalText(data.siteType),
+      sunExposure: trimOptionalText(data.sunExposure),
+      windProtection: trimOptionalText(data.windProtection),
+      waterSource: trimOptionalText(data.waterSource),
+      sensitiveArea: trimOptionalText(data.sensitiveArea),
+      neighborNotes: trimOptionalText(data.neighborNotes),
+      siteDescription: trimOptionalText(data.siteDescription),
+      publicCardEnabled: data.publicCardEnabled ?? false,
+      publicCardTitle: trimOptionalText(data.publicCardTitle),
+      publicCardBody: trimOptionalText(data.publicCardBody),
       userId: user.id,
       createdAt: nowIso(),
     };
@@ -780,7 +829,57 @@ export async function createLocalHive(data: CreateHiveBody): Promise<Hive> {
       entityId: hive.id,
       actorUserId: user.id,
       hiveId: hive.id,
-      metadata: { name: hive.name, location: hive.location },
+      metadata: { name: hive.name, location: hive.location, siteType: hive.siteType },
+    });
+
+    return hive as Hive;
+  });
+}
+
+export async function updateLocalHive(hiveId: number, body: UpdateHiveBody): Promise<Hive> {
+  return updateState((state) => {
+    const user = getCurrentUserFromState(state);
+    const hive = state.hives.find((entry) => entry.id === hiveId);
+
+    if (!hive) {
+      throw new Error("Dieses Volk wurde auf dem Gerät nicht gefunden.");
+    }
+
+    const changedFields: string[] = [];
+    const assign = <K extends keyof typeof hive>(key: K, value: (typeof hive)[K]) => {
+      hive[key] = value;
+      changedFields.push(String(key));
+    };
+
+    if (body.name !== undefined) assign("name", body.name.trim());
+    if (body.location !== undefined) assign("location", body.location.trim());
+    if (body.strength !== undefined) assign("strength", body.strength);
+    if (body.status !== undefined) assign("status", body.status);
+    if (body.notes !== undefined) assign("notes", trimOptionalText(body.notes));
+    if (body.lastInspection !== undefined) {
+      assign("lastInspection", body.lastInspection ? new Date(body.lastInspection).toISOString() : null);
+    }
+    if (body.weight !== undefined) assign("weight", body.weight ?? null);
+    if (body.temperature !== undefined) assign("temperature", body.temperature ?? null);
+    if (body.humidity !== undefined) assign("humidity", body.humidity ?? null);
+    if (body.siteType !== undefined) assign("siteType", trimOptionalText(body.siteType));
+    if (body.sunExposure !== undefined) assign("sunExposure", trimOptionalText(body.sunExposure));
+    if (body.windProtection !== undefined) assign("windProtection", trimOptionalText(body.windProtection));
+    if (body.waterSource !== undefined) assign("waterSource", trimOptionalText(body.waterSource));
+    if (body.sensitiveArea !== undefined) assign("sensitiveArea", trimOptionalText(body.sensitiveArea));
+    if (body.neighborNotes !== undefined) assign("neighborNotes", trimOptionalText(body.neighborNotes));
+    if (body.siteDescription !== undefined) assign("siteDescription", trimOptionalText(body.siteDescription));
+    if (body.publicCardEnabled !== undefined) assign("publicCardEnabled", body.publicCardEnabled);
+    if (body.publicCardTitle !== undefined) assign("publicCardTitle", trimOptionalText(body.publicCardTitle));
+    if (body.publicCardBody !== undefined) assign("publicCardBody", trimOptionalText(body.publicCardBody));
+
+    createAuditEvent(state, {
+      action: "hive.update",
+      entityType: "hive",
+      entityId: hive.id,
+      actorUserId: user.id,
+      hiveId,
+      metadata: { changedFields },
     });
 
     return hive as Hive;
@@ -911,6 +1010,12 @@ export async function listLocalNotes(hiveId: number): Promise<Note[]> {
   return sortByDateDesc(state.notes.filter((note) => note.hiveId === hiveId)) as Note[];
 }
 
+export async function listLocalRecentNotes(limit = 4): Promise<Note[]> {
+  const state = await readState();
+  getCurrentUserFromState(state);
+  return sortByDateDesc(state.notes).slice(0, limit) as Note[];
+}
+
 export async function createLocalNote(hiveId: number, body: CreateNoteBody): Promise<Note> {
   const content = body.content.trim();
   if (!content) {
@@ -939,6 +1044,52 @@ export async function createLocalNote(hiveId: number, body: CreateNoteBody): Pro
     });
 
     return note as Note;
+  });
+}
+
+export async function listLocalNeighborhoodLogs(hiveId: number): Promise<NeighborhoodLog[]> {
+  const state = await readState();
+  getCurrentUserFromState(state);
+  return sortByDateDesc(
+    state.neighborhoodLogs.filter((entry) => entry.hiveId === hiveId),
+  ) as NeighborhoodLog[];
+}
+
+export async function createLocalNeighborhoodLog(
+  hiveId: number,
+  body: CreateNeighborhoodLogBody,
+): Promise<NeighborhoodLog> {
+  const title = body.title.trim();
+  const content = body.content.trim();
+  const kind = body.kind.trim();
+
+  if (!title || !content || !kind) {
+    throw new Error("Bitte ergänze Art, Titel und Inhalt für den Nachbarschaftseintrag.");
+  }
+
+  return updateState((state) => {
+    const user = getCurrentUserFromState(state);
+    const log: NeighborhoodLog & { createdAt: string } = {
+      id: nextId(state, "neighborhoodLog"),
+      hiveId,
+      userId: user.id,
+      kind,
+      title,
+      content,
+      createdAt: nowIso(),
+    };
+
+    state.neighborhoodLogs.unshift(log);
+    createAuditEvent(state, {
+      action: "neighborhood_log.create",
+      entityType: "neighborhood_log",
+      entityId: log.id,
+      actorUserId: user.id,
+      hiveId,
+      metadata: { kind: log.kind, title: log.title },
+    });
+
+    return log as NeighborhoodLog;
   });
 }
 
@@ -1002,6 +1153,13 @@ export async function listLocalPhotos(hiveId: number): Promise<LocalPhoto[]> {
   return hydratePhotoUrls(preferredPhotoAssetStore, photos) as Promise<LocalPhoto[]>;
 }
 
+export async function listLocalVoiceNotes(hiveId: number): Promise<LocalVoiceNote[]> {
+  const state = await readState();
+  getCurrentUserFromState(state);
+  const voiceNotes = sortByDateDesc(state.voiceNotes.filter((note) => note.hiveId === hiveId));
+  return hydratePhotoUrls(preferredPhotoAssetStore, voiceNotes) as Promise<LocalVoiceNote[]>;
+}
+
 export async function uploadLocalPhoto(
   hiveId: number,
   body: UploadPhotoBody,
@@ -1059,6 +1217,53 @@ export async function uploadLocalPhoto(
     });
 
     return photo;
+  });
+}
+
+export async function uploadLocalVoiceNote(
+  hiveId: number,
+  body: UploadVoiceNoteBody,
+): Promise<LocalVoiceNote> {
+  const audio = body.audio;
+  if (!audio) {
+    throw new Error("Bitte wähle zuerst eine Audiodatei aus.");
+  }
+
+  const inlineUrl = await fileToDataUrl(audio);
+
+  return updateState(async (state) => {
+    const user = getCurrentUserFromState(state);
+    const voiceNoteId = nextId(state, "voiceNote");
+    const filename = audio instanceof File && audio.name ? audio.name : `voice-${Date.now()}.m4a`;
+    const persistedAsset = await persistPhotoAsset({
+      assetStore: preferredPhotoAssetStore,
+      key: createPhotoAssetKey(voiceNoteId, filename),
+      blob: audio,
+      inlineUrl,
+    });
+
+    const voiceNote: LocalVoiceNote = {
+      id: voiceNoteId,
+      hiveId,
+      userId: user.id,
+      filename,
+      url: persistedAsset.url,
+      storageKey: persistedAsset.storageKey,
+      duration: body.duration ?? null,
+      createdAt: nowIso(),
+    };
+
+    state.voiceNotes.unshift(voiceNote);
+    createAuditEvent(state, {
+      action: "voice_note.upload",
+      entityType: "voice_note",
+      entityId: voiceNote.id,
+      actorUserId: user.id,
+      hiveId,
+      metadata: { filename: voiceNote.filename, duration: voiceNote.duration ?? null },
+    });
+
+    return voiceNote;
   });
 }
 

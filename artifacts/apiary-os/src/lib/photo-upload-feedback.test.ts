@@ -11,7 +11,7 @@ test("getPhotoUploadFeedback returns an analysis message when the photo has AI h
   });
 
   assert.equal(feedback.title, "Foto gespeichert");
-  assert.match(feedback.description, /KI-Einschaetzung/i);
+  assert.match(feedback.description, /KI-Einschätzung/i);
 });
 
 test("getPhotoUploadFeedback returns a fallback message when no AI result is present", () => {
@@ -24,7 +24,7 @@ test("getPhotoUploadFeedback returns a fallback message when no AI result is pre
   });
 
   assert.equal(feedback.title, "Foto gespeichert");
-  assert.match(feedback.description, /nicht aktiv/i);
+  assert.match(feedback.description, /nicht eingerichtet/i);
 });
 
 test("getPhotoUploadFeedback explains network problems separately from disabled AI", () => {

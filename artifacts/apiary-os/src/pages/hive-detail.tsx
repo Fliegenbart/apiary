@@ -1,57 +1,126 @@
-import { useState, useRef } from "react";
-import { useRoute, Link } from "wouter";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useRoute } from "wouter";
 import {
-  useGetHive,
-  useGetMe,
-  useListMembers,
-  useListNotes,
-  useCreateNote,
-  useListHiveTreatments,
-  useGetQueenHistory,
-  useListPhotos,
-  useUploadPhoto,
-  useListHiveAuditEvents,
+  getHiveAuditEventsQueryKey,
+  getHiveQueryKey,
+  getListHivesQueryKey,
+  getListMembersQueryKey,
   getListNotesQueryKey,
   getListPhotosQueryKey,
-  getListMembersQueryKey,
-  getHiveAuditEventsQueryKey,
+  getListVoiceNotesQueryKey,
+  useCreateNote,
+  useGetHive,
+  useGetMe,
+  useGetQueenHistory,
+  useListHiveAuditEvents,
+  useListHiveTreatments,
+  useListMembers,
+  useListNotes,
+  useListPhotos,
+  useListVoiceNotes,
+  useUpdateHive,
+  useUploadPhoto,
+  useUploadVoiceNote,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { AppLayout } from "@/components/layout";
 import {
-  Card,
-  Button,
   Badge,
+  Button,
+  Card,
   Dialog,
-  Textarea,
+  EmptyState,
+  HoneycombDecoration,
+  Input,
+  PageLoader,
   SectionHeader,
   StatValue,
-  EmptyState,
-  PageLoader,
-  HoneycombDecoration,
+  Textarea,
 } from "@/components/ui";
+import { getPhotoUploadFeedback } from "@/lib/photo-upload-feedback";
+import { getAuditEntityLabel, getAuditMetadataLines } from "@/lib/audit-event-display";
+import {
+  HIVE_STATUS_OPTIONS,
+  HIVE_STRENGTH_OPTIONS,
+  SITE_TYPE_OPTIONS,
+} from "@/lib/hive-profile";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
   Calendar,
   Camera,
   CheckCircle2,
+  Compass,
   Droplets,
   Leaf,
   MapPin,
+  Mic,
+  PencilLine,
   Plus,
+  RadioTower,
+  ShieldAlert,
   Thermometer,
   Wind,
 } from "lucide-react";
-import { formatDate, formatDateTime, cn } from "@/lib/utils";
-import { getPhotoUploadFeedback } from "@/lib/photo-upload-feedback";
-import { useToast } from "@/hooks/use-toast";
-import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
+
+type HiveProfileDraft = {
+  name: string;
+  location: string;
+  strength: string;
+  status: string;
+  siteType: string;
+  siteDescription: string;
+  sunExposure: string;
+  windProtection: string;
+  waterSource: string;
+  sensitiveArea: string;
+  neighborNotes: string;
+  publicCardEnabled: boolean;
+  publicCardTitle: string;
+  publicCardBody: string;
+  notes: string;
+};
+
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="ml-1 text-overline text-secondary">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-2xl border border-transparent bg-surface-container-high px-4 py-3.5 text-sm text-on-surface shadow-sm outline-none transition-all focus:bg-surface-container-lowest focus:ring-1 focus:ring-outline-variant/70"
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 export default function HiveDetail() {
   const [, params] = useRoute("/hives/:hiveId");
   const hiveId = parseInt(params?.hiveId || "0", 10);
-  const { data: currentUser } = useGetMe();
+  const routeSearch =
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const initialTab = routeSearch?.get("tab") || "standort";
+  const initialCompose = routeSearch?.get("compose") || "";
 
+  const { data: currentUser } = useGetMe();
   const { data: hive, isLoading: isHiveLoading } = useGetHive(hiveId);
   const { data: members } = useListMembers(hiveId, {
     query: {
@@ -63,10 +132,18 @@ export default function HiveDetail() {
   const { data: treatments } = useListHiveTreatments(hiveId);
   const { data: queenHistory } = useGetQueenHistory(hiveId);
   const { data: photos } = useListPhotos(hiveId);
+  const { data: voiceNotes } = useListVoiceNotes(hiveId, {
+    query: {
+      enabled: hiveId > 0,
+      queryKey: getListVoiceNotesQueryKey(hiveId),
+    },
+  });
+
   const currentMembership = members?.find((member) => member.userId === currentUser?.id);
   const accessRole = currentMembership?.role ?? "viewer";
   const canEditHive = accessRole === "editor" || accessRole === "admin" || accessRole === "owner";
   const canViewAudit = accessRole === "admin" || accessRole === "owner";
+
   const { data: auditEvents } = useListHiveAuditEvents(hiveId, {
     query: {
       enabled: canViewAudit && hiveId > 0,
@@ -77,111 +154,215 @@ export default function HiveDetail() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const createNote = useCreateNote();
+  const updateHive = useUpdateHive();
   const uploadPhoto = useUploadPhoto();
+  const uploadVoiceNote = useUploadVoiceNote();
 
-  const [activeTab, setActiveTab] = useState("logbuch");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const prevTabIndex = useRef(0);
-  const tabs = [
-    { key: "logbuch", label: "Logbuch" },
-    { key: "behandlung", label: "Behandlung" },
-    { key: "königin", label: "Königin" },
-    { key: "media", label: "Fotos" },
-    ...(canViewAudit ? [{ key: "aktivität", label: "Aktivität" }] : []),
-  ];
-  const activeTabIndex = tabs.findIndex((t) => t.key === activeTab);
+  const tabs = useMemo(
+    () => [
+      { key: "standort", label: "Standort" },
+      { key: "logbuch", label: "Logbuch" },
+      { key: "pflege", label: "Pflege" },
+      { key: "königin", label: "Königin" },
+      { key: "media", label: "Fotos" },
+      { key: "voice", label: "Audio" },
+      ...(canViewAudit ? [{ key: "aktivität", label: "Aktivität" }] : []),
+    ],
+    [canViewAudit],
+  );
+  const activeTabIndex = tabs.findIndex((tab) => tab.key === activeTab);
   const tabDirection = activeTabIndex >= prevTabIndex.current ? 1 : -1;
 
-  const roleLabels: Record<string, string> = {
-    viewer: "Leser",
-    editor: "Bearbeiter",
-    admin: "Admin",
-    owner: "Besitzer",
-  };
-
   const [isNoteOpen, setIsNoteOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [newNote, setNewNote] = useState({ content: "", type: "Allgemein" });
+  const [profileDraft, setProfileDraft] = useState<HiveProfileDraft>({
+    name: "",
+    location: "",
+    strength: "Mittel",
+    status: "Aktiv",
+    siteType: "Dach",
+    siteDescription: "",
+    sunExposure: "",
+    windProtection: "",
+    waterSource: "",
+    sensitiveArea: "",
+    neighborNotes: "",
+    publicCardEnabled: false,
+    publicCardTitle: "",
+    publicCardBody: "",
+    notes: "",
+  });
   const [isPhotoUploading, setIsPhotoUploading] = useState(false);
+  const [isVoiceUploading, setIsVoiceUploading] = useState(false);
   const [photoUploadNotice, setPhotoUploadNotice] = useState<{
     tone: "info" | "success" | "error";
     message: string;
   } | null>(null);
+  const [voiceUploadNotice, setVoiceUploadNotice] = useState<string | null>(null);
+
+  const roleLabels: Record<string, string> = {
+    viewer: "Gast",
+    editor: "Mitbetreuend",
+    admin: "Admin",
+    owner: "Besitz",
+  };
+
+  useEffect(() => {
+    if (!tabs.some((tab) => tab.key === activeTab)) {
+      setActiveTab("standort");
+    }
+  }, [activeTab, tabs]);
+
+  useEffect(() => {
+    if (!hive) return;
+    setProfileDraft({
+      name: hive.name,
+      location: hive.location,
+      strength: hive.strength || "Mittel",
+      status: hive.status || "Aktiv",
+      siteType: hive.siteType || "Dach",
+      siteDescription: hive.siteDescription || "",
+      sunExposure: hive.sunExposure || "",
+      windProtection: hive.windProtection || "",
+      waterSource: hive.waterSource || "",
+      sensitiveArea: hive.sensitiveArea || "",
+      neighborNotes: hive.neighborNotes || "",
+      publicCardEnabled: hive.publicCardEnabled || false,
+      publicCardTitle: hive.publicCardTitle || "",
+      publicCardBody: hive.publicCardBody || "",
+      notes: hive.notes || "",
+    });
+  }, [hive]);
+
+  useEffect(() => {
+    if (initialCompose === "note") {
+      setActiveTab("logbuch");
+      setIsNoteOpen(true);
+    }
+    if (initialCompose === "voice") {
+      setActiveTab("voice");
+    }
+  }, [initialCompose]);
 
   const getAuditActionLabel = (action: string) => {
     switch (action) {
-      case "auth.register": return "Konto erstellt";
-      case "auth.login": return "Anmeldung";
-      case "auth.logout": return "Abmeldung";
-      case "hive.create": return "Volk angelegt";
-      case "hive.update": return "Volk bearbeitet";
-      case "hive.delete": return "Volk gelöscht";
-      case "note.create": return "Logbucheintrag";
-      case "treatment.create": return "Behandlung angelegt";
-      case "treatment.update": return "Behandlung geändert";
-      case "photo.upload": return "Foto hochgeladen";
-      case "voice_note.upload": return "Sprachnotiz hochgeladen";
-      case "member.invite": return "Mitglied eingeladen";
-      case "member.remove": return "Mitglied entfernt";
-      case "member.accept_invite": return "Einladung angenommen";
-      case "invite_link.create": return "Einladungslink erstellt";
-      case "harvest.create": return "Ernte erfasst";
-      default: return action.replaceAll(".", " · ");
+      case "auth.register":
+        return "Konto erstellt";
+      case "auth.login":
+        return "Anmeldung";
+      case "auth.logout":
+        return "Abmeldung";
+      case "hive.create":
+        return "Volk angelegt";
+      case "hive.update":
+        return "Standortprofil bearbeitet";
+      case "note.create":
+        return "Logbucheintrag";
+      case "treatment.create":
+        return "Pflegeschritt geplant";
+      case "treatment.update":
+        return "Pflegeschritt aktualisiert";
+      case "photo.upload":
+        return "Bild festgehalten";
+      case "voice_note.upload":
+        return "Sprachmoment gesichert";
+      case "neighborhood_log.create":
+        return "Eintrag zur Nachbarschaft";
+      default:
+        return action.replaceAll(".", " · ");
     }
   };
 
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddNote = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!canEditHive) return;
     await createNote.mutateAsync({ hiveId, data: newNote });
-    queryClient.invalidateQueries({ queryKey: getListNotesQueryKey(hiveId) });
+    await queryClient.invalidateQueries({ queryKey: getListNotesQueryKey(hiveId) });
     setIsNoteOpen(false);
     setNewNote({ content: "", type: "Allgemein" });
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleSaveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await updateHive.mutateAsync({ hiveId, data: profileDraft });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getHiveQueryKey(hiveId) }),
+      queryClient.invalidateQueries({ queryKey: getListHivesQueryKey() }),
+    ]);
+    setIsProfileOpen(false);
+  };
+
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (!file || !canEditHive) return;
 
     setIsPhotoUploading(true);
     setPhotoUploadNotice({
       tone: "info",
-      message: "Foto wird lokal gespeichert. Wenn die KI aktiv ist, wird die Einschaetzung danach ergänzt.",
+      message: "Das Bild wird gesichert. Wenn deine KI verbunden ist, kommt danach eine erste Einordnung dazu.",
     });
 
     try {
       const photo = await uploadPhoto.mutateAsync({ hiveId, data: { photo: file } });
-      queryClient.invalidateQueries({ queryKey: getListPhotosQueryKey(hiveId) });
+      await queryClient.invalidateQueries({ queryKey: getListPhotosQueryKey(hiveId) });
       const feedback = getPhotoUploadFeedback(photo);
-      setPhotoUploadNotice({
-        tone: "success",
-        message: feedback.description,
-      });
+      setPhotoUploadNotice({ tone: "success", message: feedback.description });
+      toast({ title: feedback.title, description: feedback.description });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Das Bild konnte gerade nicht gesichert werden. Bitte versuche es später noch einmal.";
+      setPhotoUploadNotice({ tone: "error", message });
       toast({
-        title: feedback.title,
-        description: feedback.description,
+        variant: "destructive",
+        title: "Bild konnte nicht gespeichert werden",
+        description: message,
+      });
+    } finally {
+      setIsPhotoUploading(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleVoiceUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !canEditHive) return;
+
+    setIsVoiceUploading(true);
+    setVoiceUploadNotice("Sprachnotiz wird auf diesem Gerät gesichert.");
+
+    try {
+      await uploadVoiceNote.mutateAsync({ hiveId, data: { audio: file } });
+      await queryClient.invalidateQueries({ queryKey: getListVoiceNotesQueryKey(hiveId) });
+      setVoiceUploadNotice("Sprachnotiz gespeichert. Du kannst sie später direkt wieder anhören.");
+      toast({
+        title: "Sprachnotiz gespeichert",
+        description: "Dein Eindruck ist jetzt direkt beim Volk abgelegt.",
       });
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : "Das Foto konnte gerade nicht gespeichert werden. Bitte versuche es noch einmal.";
-      setPhotoUploadNotice({
-        tone: "error",
-        message,
-      });
+          : "Die Sprachnotiz konnte gerade nicht gespeichert werden.";
+      setVoiceUploadNotice(message);
       toast({
         variant: "destructive",
-        title: "Foto konnte nicht gespeichert werden",
+        title: "Sprachnotiz fehlgeschlagen",
         description: message,
       });
     } finally {
-      setIsPhotoUploading(false);
-      e.target.value = "";
+      setIsVoiceUploading(false);
+      event.target.value = "";
     }
   };
 
-  const handleTabChange = (key: string) => {
+  const handleTabChange = (tabKey: string) => {
     prevTabIndex.current = activeTabIndex;
-    setActiveTab(key);
+    setActiveTab(tabKey);
   };
 
   if (isHiveLoading || !hive) {
@@ -195,131 +376,205 @@ export default function HiveDetail() {
   return (
     <AppLayout>
       <div className="space-y-5 px-5 pt-6 pb-8">
-        {/* ── Profile header ── */}
         <section className="relative">
-          {/* Honeycomb watermark */}
-          <div className="absolute -right-6 -top-4 opacity-[0.06] pointer-events-none">
-            <HoneycombDecoration className="h-36 w-36" color="#061b0e" opacity={1} />
+          <div className="pointer-events-none absolute -right-6 -top-4 opacity-[0.06]">
+            <HoneycombDecoration className="h-36 w-36" color="#1d211d" opacity={1} />
           </div>
 
           <div className="flex items-center justify-between gap-3">
             <Link
-              href="/"
+              href="/hives"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant transition-colors hover:bg-surface-container-high"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div className="flex items-center gap-2">
-              <Badge variant="outline">{hive.strength}</Badge>
+              {hive.siteType && <Badge variant="outline">{hive.siteType}</Badge>}
+              <Badge variant="gold">{hive.strength}</Badge>
               <Badge variant="sage">{roleLabels[accessRole] || accessRole}</Badge>
             </div>
           </div>
 
           <div className="mt-6 flex items-end justify-between gap-4">
             <div>
-              <p className="text-overline text-secondary">Details zum Volk</p>
+              <p className="text-overline text-secondary">Standort</p>
               <h1 className="mt-2 text-display text-primary">{hive.name}</h1>
               <p className="mt-2 flex items-center gap-1.5 text-sm text-on-surface-variant">
                 <MapPin className="h-3.5 w-3.5 text-secondary" />
                 {hive.location}
               </p>
             </div>
+            {canEditHive && (
+              <Button size="sm" variant="outline" rounded onClick={() => setIsProfileOpen(true)}>
+                <PencilLine className="h-4 w-4" />
+                Profil
+              </Button>
+            )}
           </div>
         </section>
 
-        {/* ── Vitals strip ── */}
         <Card variant="filled" className="flex items-center divide-x divide-outline-variant/20 p-0">
           <div className="flex-1 px-4 py-4">
             <StatValue label="Gewicht" value={hive.weight ? `${hive.weight} kg` : "--"} accent="tertiary" />
           </div>
           <div className="flex-1 px-4 py-4">
-            <StatValue label="Temperatur" value={hive.temperature ? `${hive.temperature}°C` : "--"} accent="primary" />
+            <StatValue
+              label="Temperatur"
+              value={hive.temperature ? `${hive.temperature}°C` : "--"}
+              accent="primary"
+            />
           </div>
           <div className="flex-1 px-4 py-4">
-            <StatValue label="Feuchte" value={hive.humidity ? `${hive.humidity}%` : "--"} accent="secondary" />
+            <StatValue
+              label="Feuchte"
+              value={hive.humidity ? `${hive.humidity}%` : "--"}
+              accent="secondary"
+            />
           </div>
         </Card>
 
-        {/* ── Segmented tabs ── */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center gap-2">
+            <Compass className="h-4 w-4 text-primary" />
+            <p className="font-semibold text-on-surface">Kurzprofil</p>
+          </div>
+          <p className="font-sans text-xl font-semibold text-on-surface">
+            {hive.siteDescription || "Zu diesem Standort gibt es noch keine Beschreibung."}
+          </p>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {hive.sunExposure && <Badge variant="outline">Licht: {hive.sunExposure}</Badge>}
+            {hive.windProtection && <Badge variant="outline">Wind: {hive.windProtection}</Badge>}
+            {hive.waterSource && <Badge variant="outline">Wasser: {hive.waterSource}</Badge>}
+            {hive.sensitiveArea && <Badge variant="warning">Sensibel: {hive.sensitiveArea}</Badge>}
+          </div>
+        </Card>
+
         <LayoutGroup>
-          <div className="relative flex gap-1 rounded-full bg-surface-container-low p-1">
-            {tabs.map((tab) => {
-              const active = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  onClick={() => handleTabChange(tab.key)}
-                  className={cn(
-                    "relative z-10 flex-1 whitespace-nowrap rounded-full px-3 py-2.5 text-xs font-semibold transition-colors",
-                    active ? "text-primary" : "text-on-surface-variant hover:text-on-surface",
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="tab-indicator"
-                      className="absolute inset-0 rounded-full bg-surface-container-lowest shadow-sm"
-                      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
+          <div className="relative overflow-x-auto rounded-full bg-surface-container-low p-1">
+            <div className="flex w-max min-w-full gap-1">
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    onClick={() => handleTabChange(tab.key)}
+                    className={cn(
+                      "relative whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-colors",
+                      isActive ? "text-primary" : "text-on-surface-variant hover:text-on-surface",
+                    )}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="tab-indicator"
+                        className="absolute inset-0 rounded-full bg-surface-container-lowest shadow-sm"
+                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </LayoutGroup>
 
-        {/* ── Tab content ── */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, x: tabDirection * 20 }}
+            initial={{ opacity: 0, x: tabDirection * 18 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: tabDirection * -20 }}
+            exit={{ opacity: 0, x: tabDirection * -18 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="space-y-6 pb-2"
+            className="space-y-5"
           >
+            {activeTab === "standort" && (
+              <div className="space-y-4">
+                <SectionHeader
+                  overline="Standort"
+                  title="Details"
+                  action={
+                    canEditHive ? (
+                      <Button size="sm" variant="outline" rounded onClick={() => setIsProfileOpen(true)}>
+                        <PencilLine className="h-4 w-4" />
+                        Bearbeiten
+                      </Button>
+                    ) : undefined
+                  }
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Card className="space-y-2 p-4">
+                    <p className="text-overline text-secondary">Standorttyp</p>
+                    <p className="text-sm text-on-surface">{hive.siteType || "Noch nicht festgehalten"}</p>
+                  </Card>
+                  <Card className="space-y-2 p-4">
+                    <p className="text-overline text-secondary">Wasserquelle</p>
+                    <p className="text-sm text-on-surface">{hive.waterSource || "Noch nicht festgehalten"}</p>
+                  </Card>
+                </div>
+
+                <Card className="space-y-3 p-5">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-primary" />
+                    <p className="font-semibold text-on-surface">Nachbarschaft</p>
+                  </div>
+                  <p className="text-sm leading-6 text-on-surface-variant">
+                    {hive.neighborNotes || "Noch nichts dazu notiert, wie dieser Ort nach außen wirkt."}
+                  </p>
+                </Card>
+
+                <Card variant={hive.publicCardEnabled ? "warm" : "outlined"} className="space-y-3 p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-semibold text-on-surface">Öffentliche Standortkarte</p>
+                    <Badge variant={hive.publicCardEnabled ? "gold" : "outline"}>
+                      {hive.publicCardEnabled ? "Sichtbar" : "Vorbereitet"}
+                    </Badge>
+                  </div>
+                  <p className="font-sans text-xl font-semibold text-on-surface">
+                    {hive.publicCardTitle || "Noch ohne Titel"}
+                  </p>
+                  <p className="text-sm leading-6 text-on-surface-variant">
+                    {hive.publicCardBody || "Hier kann später ein kurzer Text für QR, Aushang oder Rückfragen stehen."}
+                  </p>
+                </Card>
+              </div>
+            )}
+
             {activeTab === "logbuch" && (
               <div className="space-y-4">
                 <SectionHeader
-                  overline="Logbuch"
-                  title="Was zuletzt passiert ist"
+                  overline="Feldnotizen"
+                  title="Notizen"
                   action={
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => setIsNoteOpen(true)}
-                      className="h-10 rounded-full px-4"
+                      rounded
                       disabled={!canEditHive}
                     >
                       <Plus className="h-4 w-4" />
-                      Neu
+                      Eintrag
                     </Button>
                   }
                 />
 
                 {!canEditHive && (
-                  <p className="-mt-2 text-xs text-on-surface-variant">
-                    Nur Bearbeiter, Admins und Besitzer können neue Logbucheinträge anlegen.
+                  <p className="text-xs text-on-surface-variant">
+                    Neue Einträge sind nur für Mitbetreuende, Admins und Besitz möglich.
                   </p>
                 )}
 
-                {notes?.length === 0 ? (
-                  <EmptyState
-                    icon={Leaf}
-                    title="Noch keine Einträge"
-                    description="Halte die erste Durchsicht oder Beobachtung fest."
-                  />
-                ) : (
-                  notes?.map((note) => (
+                {notes && notes.length > 0 ? (
+                  notes.map((note) => (
                     <div key={note.id} className="relative pl-6 pb-6 last:pb-0">
                       <div className="absolute left-[9px] top-2 bottom-0 w-px bg-outline-variant/30 last:bg-transparent" />
-                      {/* Hexagonal timeline dot */}
                       <div
                         className="absolute left-0 top-1.5 h-5 w-5 bg-primary"
                         style={{ clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)" }}
                       />
-                      <Card className="p-4">
-                        <div className="mb-2 flex items-start justify-between gap-3">
+                      <Card className="space-y-2 p-4">
+                        <div className="flex items-start justify-between gap-3">
                           <Badge variant="outline">{note.type}</Badge>
                           <span className="text-xs text-on-surface-variant">{formatDateTime(note.createdAt)}</span>
                         </div>
@@ -327,39 +582,43 @@ export default function HiveDetail() {
                       </Card>
                     </div>
                   ))
+                ) : (
+                  <EmptyState
+                    icon={Leaf}
+                    title="Noch keine Feldnotiz"
+                    description="Ein kurzer Satz nach der Durchsicht hilft später oft mehr als gutes Erinnern."
+                  />
                 )}
               </div>
             )}
 
-            {activeTab === "behandlung" && (
+            {activeTab === "pflege" && (
               <div className="space-y-4">
-                <SectionHeader overline="Behandlungen" title="Geplante Behandlungen" />
+                <SectionHeader overline="Pflegeschritte" title="Was geplant oder erledigt ist" />
+                
 
-                {treatments?.map((treatment) => (
-                  <Card key={treatment.id} className="space-y-4 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold text-on-surface">{treatment.type}</h3>
-                        <p className="mt-1 text-sm text-on-surface-variant">{treatment.product || "Kein Produkt"}</p>
-                        <p className="mt-2 flex items-center gap-1 text-xs text-on-surface-variant">
-                          <Calendar className="h-3.5 w-3.5" />
-                          Termin: {formatDate(treatment.plannedDate)}
-                        </p>
+                {treatments && treatments.length > 0 ? (
+                  treatments.map((treatment) => (
+                    <Card key={treatment.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-semibold text-on-surface">{treatment.type}</h3>
+                          <p className="mt-1 text-sm text-on-surface-variant">{treatment.product || "Kein Produkt hinterlegt"}</p>
+                        </div>
+                        <Badge variant={treatment.status === "Erledigt" ? "sage" : "gold"}>{treatment.status}</Badge>
                       </div>
-                      <Badge variant={treatment.status === "Erledigt" ? "success" : "gold"}>
-                        {treatment.status}
-                      </Badge>
-                    </div>
-                    {treatment.dosage && (
-                      <p className="text-sm text-on-surface-variant">Dosierung: {treatment.dosage}</p>
-                    )}
-                  </Card>
-                ))}
-                {(!treatments || treatments.length === 0) && (
+                      <p className="flex items-center gap-1.5 text-xs text-on-surface-variant">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {formatDate(treatment.plannedDate)}
+                      </p>
+                      {treatment.notes && <p className="text-sm leading-6 text-on-surface-variant">{treatment.notes}</p>}
+                    </Card>
+                  ))
+                ) : (
                   <EmptyState
                     icon={Calendar}
-                    title="Keine Behandlungen"
-                    description="Für dieses Volk ist gerade nichts geplant."
+                    title="Noch kein Pflegeschritt"
+                    description="Sobald etwas geplant ist, bleibt es hier als klarer Verlauf sichtbar."
                   />
                 )}
               </div>
@@ -367,36 +626,37 @@ export default function HiveDetail() {
 
             {activeTab === "königin" && (
               <div className="space-y-4">
-                <SectionHeader overline="Königin" title="Königinnenverlauf" />
+                <SectionHeader overline="Königin" title="Linie und Verlauf" />
 
-                {queenHistory?.map((queen) => (
-                  <Card key={queen.id} className="flex items-center gap-4">
-                    <div
-                      className="flex h-14 w-14 items-center justify-center text-lg font-sans font-bold text-white shadow-inner"
-                      style={{
-                        backgroundColor: queen.color || "#1b3022",
-                        clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-                      }}
-                    >
-                      Q
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-semibold text-on-surface">
-                        {queen.queenName || "Unbenannt"}{" "}
-                        <span className="text-sm font-normal text-on-surface-variant">({queen.breed})</span>
-                      </h3>
-                      <p className="mt-1 text-sm text-on-surface-variant">Eingesetzt: {formatDate(queen.introduced)}</p>
-                      <Badge variant="outline" className="mt-2">
-                        {queen.status}
-                      </Badge>
-                    </div>
-                  </Card>
-                ))}
-                {(!queenHistory || queenHistory.length === 0) && (
+                {queenHistory && queenHistory.length > 0 ? (
+                  queenHistory.map((queen) => (
+                    <Card key={queen.id} className="flex items-center gap-4 p-4">
+                      <div
+                        className="flex h-14 w-14 items-center justify-center text-lg font-sans font-bold text-white"
+                        style={{
+                          backgroundColor: queen.color || "#1d211d",
+                          clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+                        }}
+                      >
+                        Q
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold text-on-surface">
+                          {queen.queenName || "Unbenannt"}{" "}
+                          <span className="text-sm font-normal text-on-surface-variant">({queen.breed})</span>
+                        </h3>
+                        <p className="mt-1 text-sm text-on-surface-variant">Eingesetzt: {formatDate(queen.introduced)}</p>
+                        <Badge variant="outline" className="mt-2">
+                          {queen.status}
+                        </Badge>
+                      </div>
+                    </Card>
+                  ))
+                ) : (
                   <EmptyState
                     icon={Leaf}
-                    title="Keine Königinnen-Historie"
-                    description="Hier erscheinen Einträge zur Königin, sobald du sie speicherst."
+                    title="Noch kein Verlauf zur Königin"
+                    description="Wenn du später Linien oder Wechsel notierst, findest du sie hier in zeitlicher Reihenfolge wieder."
                   />
                 )}
               </div>
@@ -404,7 +664,7 @@ export default function HiveDetail() {
 
             {activeTab === "media" && (
               <div className="space-y-4">
-                <SectionHeader overline="Medien" title="Fotos speichern" />
+                <SectionHeader overline="Feldbilder" title="Bilder" />
 
                 <Card variant="warm" className="space-y-5 px-6 py-6 text-center">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[1.75rem] bg-secondary-container text-primary">
@@ -415,10 +675,9 @@ export default function HiveDetail() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-headline text-on-surface">Bild hochladen</h3>
+                    <h3 className="text-headline text-on-surface">Bild sichern</h3>
                     <p className="text-sm leading-6 text-on-surface-variant">
-                      Lade ein Foto hoch, um den Zustand spaeter leichter zu vergleichen. Wenn dein KI-Dienst aktiv ist,
-                      bekommst du dazu eine vorsichtige Einschaetzung.
+                      Bilder helfen dir, Entwicklung später besser nachzuvollziehen. Wenn deine KI verbunden ist, kommt eine erste Einordnung dazu.
                     </p>
                   </div>
                   <label
@@ -427,12 +686,13 @@ export default function HiveDetail() {
                       canEditHive ? "cursor-pointer" : "cursor-not-allowed opacity-60",
                     )}
                   >
-                    <div className="inline-flex items-center justify-center rounded-[1.25rem] bg-primary px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_36px_rgba(6,27,14,0.22)] transition-colors hover:bg-primary/90">
-                      Foto hochladen
+                    <div className="inline-flex items-center justify-center rounded-[1.25rem] bg-primary px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_36px_rgba(29,33,29,0.22)]">
+                      Bild hinzufügen
                     </div>
                     <input
                       type="file"
                       accept="image/*"
+                      capture="environment"
                       className="hidden"
                       onChange={handlePhotoUpload}
                       disabled={isPhotoUploading || !canEditHive}
@@ -450,76 +710,58 @@ export default function HiveDetail() {
                       {photoUploadNotice.message}
                     </p>
                   )}
-                  {!canEditHive && (
-                    <p className="text-xs text-on-surface-variant">
-                      Nur Bearbeiter und Admins können Fotos hochladen.
-                    </p>
-                  )}
                 </Card>
 
                 <div className="grid grid-cols-2 gap-4">
-                  {photos?.map((photo) => (
-                    <Card key={photo.id} className="overflow-hidden p-0">
-                      <div className="relative aspect-[3/4]">
-                        <img src={photo.url} alt="Wabe" className="h-full w-full object-cover" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-                        <div className="absolute bottom-0 left-0 right-0 p-3">
-                          <p className="text-xs text-white/80">{formatDate(photo.createdAt)}</p>
-                          {photo.analysisHealth && (
-                            <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-secondary-fixed-dim">
-                              <CheckCircle2 className="h-3 w-3" />
-                              {photo.analysisHealth}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      {(photo.analysisHealth ||
-                        photo.analysisBrood ||
-                        photo.analysisVarroa ||
-                        photo.analysisIssues) && (
-                        <div className="space-y-2 px-4 py-4">
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-overline text-secondary">KI-Einschaetzung</p>
-                            {typeof photo.analysisConfidence === "number" && (
-                              <Badge variant="outline">
-                                {Math.round(photo.analysisConfidence * 100)} % Sicherheit
-                              </Badge>
+                  {photos && photos.length > 0 ? (
+                    photos.map((photo) => (
+                      <Card key={photo.id} className="overflow-hidden p-0">
+                        <div className="relative aspect-[3/4]">
+                          <img src={photo.url} alt="Volk" className="h-full w-full object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                          <div className="absolute bottom-0 left-0 right-0 p-3">
+                            <p className="text-xs text-white/80">{formatDate(photo.createdAt)}</p>
+                            {photo.analysisHealth && (
+                              <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-secondary-fixed-dim">
+                                <CheckCircle2 className="h-3 w-3" />
+                                {photo.analysisHealth}
+                              </div>
                             )}
                           </div>
-                          {photo.analysisHealth && (
-                            <p className="text-sm text-on-surface">
-                              <span className="font-semibold text-primary">Zustand:</span>{" "}
-                              {photo.analysisHealth}
-                            </p>
-                          )}
-                          {photo.analysisBrood && (
-                            <p className="text-sm text-on-surface">
-                              <span className="font-semibold text-primary">Brutbild:</span>{" "}
-                              {photo.analysisBrood}
-                            </p>
-                          )}
-                          {photo.analysisVarroa && (
-                            <p className="text-sm text-on-surface">
-                              <span className="font-semibold text-primary">Varroa:</span>{" "}
-                              {photo.analysisVarroa}
-                            </p>
-                          )}
-                          {photo.analysisIssues && (
-                            <p className="text-sm text-on-surface">
-                              <span className="font-semibold text-primary">Hinweis:</span>{" "}
-                              {photo.analysisIssues}
-                            </p>
-                          )}
                         </div>
-                      )}
-                    </Card>
-                  ))}
-                  {(!photos || photos.length === 0) && (
+                        {(photo.analysisHealth || photo.analysisBrood || photo.analysisVarroa || photo.analysisIssues) && (
+                          <div className="space-y-2 px-4 py-4">
+                            <p className="text-overline text-secondary">Bildnotiz</p>
+                            {photo.analysisHealth && (
+                              <p className="text-sm text-on-surface">
+                                <span className="font-semibold text-primary">Zustand:</span> {photo.analysisHealth}
+                              </p>
+                            )}
+                            {photo.analysisBrood && (
+                              <p className="text-sm text-on-surface">
+                                <span className="font-semibold text-primary">Brutbild:</span> {photo.analysisBrood}
+                              </p>
+                            )}
+                            {photo.analysisVarroa && (
+                              <p className="text-sm text-on-surface">
+                                <span className="font-semibold text-primary">Varroa:</span> {photo.analysisVarroa}
+                              </p>
+                            )}
+                            {photo.analysisIssues && (
+                              <p className="text-sm text-on-surface">
+                                <span className="font-semibold text-primary">Hinweis:</span> {photo.analysisIssues}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    ))
+                  ) : (
                     <div className="col-span-2">
                       <EmptyState
                         icon={Camera}
-                        title="Noch keine Fotos"
-                        description="Sobald du ein Bild hochlädst, erscheint es hier."
+                        title="Noch kein Bild am Ort"
+                        description="Ein erstes Bild hilft sofort, Entwicklungen später besser einzuordnen."
                       />
                     </div>
                   )}
@@ -527,43 +769,117 @@ export default function HiveDetail() {
               </div>
             )}
 
+            {activeTab === "voice" && (
+              <div className="space-y-4">
+                <SectionHeader overline="Sprachnotizen" title="Audio" />
+
+                <Card className="space-y-4 p-5">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-[1rem] bg-secondary-container text-primary">
+                      {isVoiceUploading ? (
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                      ) : (
+                        <Mic className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-on-surface">Sprachnotiz sichern</p>
+                      <p className="text-sm text-on-surface-variant">
+                        Für alles, was du lieber direkt einsprichst.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label
+                    className={cn(
+                      "inline-block",
+                      canEditHive ? "cursor-pointer" : "cursor-not-allowed opacity-60",
+                    )}
+                  >
+                    <div className="inline-flex items-center justify-center rounded-[1.25rem] bg-primary px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_36px_rgba(29,33,29,0.22)]">
+                      Sprachnotiz aufnehmen
+                    </div>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      capture
+                      className="hidden"
+                      onChange={handleVoiceUpload}
+                      disabled={isVoiceUploading || !canEditHive}
+                    />
+                  </label>
+
+                  {voiceUploadNotice && (
+                    <p className="text-sm leading-6 text-on-surface-variant">{voiceUploadNotice}</p>
+                  )}
+                </Card>
+
+                {voiceNotes && voiceNotes.length > 0 ? (
+                  <div className="space-y-3">
+                    {voiceNotes.map((voiceNote) => (
+                      <Card key={voiceNote.id} className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-on-surface">{voiceNote.filename}</p>
+                            <p className="text-xs text-on-surface-variant">{formatDateTime(voiceNote.createdAt)}</p>
+                          </div>
+                          {voiceNote.duration ? (
+                            <Badge variant="outline">{Math.round(voiceNote.duration)} s</Badge>
+                          ) : null}
+                        </div>
+                        <audio controls className="w-full">
+                          <source src={voiceNote.url} />
+                        </audio>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={Mic}
+                    title="Noch keine Sprachnotiz"
+                    description="Wenn Tippen gerade nicht passt, reicht hier auch ein kurzer Satz ins Mikrofon."
+                  />
+                )}
+              </div>
+            )}
+
             {activeTab === "aktivität" && canViewAudit && (
               <div className="space-y-4">
                 <SectionHeader
-                  overline="Aktivität"
-                  title="Änderungen"
-                  action={<Badge variant="outline">{auditEvents?.length ?? 0} Einträge</Badge>}
+                  overline="Verlauf"
+                  title="Änderungen am Standort"
+                  action={<Badge variant="outline">{auditEvents?.length ?? 0}</Badge>}
                 />
 
-                {auditEvents?.length === 0 ? (
-                  <EmptyState
-                    icon={Calendar}
-                    title="Noch keine Einträge"
-                    description="Hier siehst du, wer was zuletzt geändert hat."
-                  />
-                ) : (
-                  auditEvents?.map((event) => (
+                {auditEvents && auditEvents.length > 0 ? (
+                  auditEvents.map((event) => (
                     <Card key={event.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-semibold text-on-surface">
-                            {getAuditActionLabel(event.action)}
-                          </p>
+                          <p className="font-semibold text-on-surface">{getAuditActionLabel(event.action)}</p>
                           <p className="mt-1 text-xs text-on-surface-variant">
                             {event.actorName || "System"} · {formatDateTime(event.createdAt)}
                           </p>
                         </div>
-                        <Badge variant="outline" className="capitalize">
-                          {event.entityType}
-                        </Badge>
+                        <Badge variant="outline">{getAuditEntityLabel(event.entityType)}</Badge>
                       </div>
-                      {event.metadata && Object.keys(event.metadata).length > 0 && (
-                        <pre className="overflow-x-auto rounded-2xl bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant">
-                          {JSON.stringify(event.metadata, null, 2)}
-                        </pre>
+                      {event.metadata && getAuditMetadataLines(event.metadata).length > 0 && (
+                        <div className="rounded-2xl bg-surface-container-low px-4 py-3">
+                          <ul className="space-y-1 text-xs text-on-surface-variant">
+                            {getAuditMetadataLines(event.metadata).map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
                       )}
                     </Card>
                   ))
+                ) : (
+                  <EmptyState
+                    icon={RadioTower}
+                    title="Noch keine Aktivität"
+                    description="Hier taucht später auf, was sich an diesem Standort verändert hat."
+                  />
                 )}
               </div>
             )}
@@ -571,7 +887,7 @@ export default function HiveDetail() {
         </AnimatePresence>
       </div>
 
-      <Dialog isOpen={isNoteOpen} onClose={() => setIsNoteOpen(false)} title="Neue Notiz">
+      <Dialog isOpen={isNoteOpen} onClose={() => setIsNoteOpen(false)} title="Neue Feldnotiz">
         <form onSubmit={handleAddNote} className="space-y-4">
           <div className="space-y-2">
             <label className="ml-1 text-overline text-secondary">Art</label>
@@ -582,11 +898,11 @@ export default function HiveDetail() {
                   <button
                     key={type}
                     type="button"
-                    onClick={() => setNewNote({ ...newNote, type })}
+                    onClick={() => setNewNote((current) => ({ ...current, type }))}
                     className={cn(
                       "rounded-full px-4 py-2 text-sm font-semibold transition-all",
                       active
-                        ? "bg-primary text-white shadow-[0_12px_25px_rgba(6,27,14,0.18)]"
+                        ? "bg-primary text-white shadow-[0_12px_25px_rgba(29,33,29,0.18)]"
                         : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high",
                     )}
                   >
@@ -597,15 +913,150 @@ export default function HiveDetail() {
             </div>
           </div>
           <Textarea
-            label="Notiz"
+            label="Was ist aufgefallen?"
             value={newNote.content}
-            onChange={(e) => setNewNote({ ...newNote, content: e.target.value })}
+            onChange={(event) => setNewNote((current) => ({ ...current, content: event.target.value }))}
             rows={5}
             required
-            placeholder="Was ist passiert?"
+            placeholder="Zum Beispiel: Ruhiger Flug, viel Pollen, Futter noch ausreichend."
           />
-          <Button type="submit" size="lg" className="mt-4" isLoading={createNote.isPending}>
-            Notiz speichern
+          <Button type="submit" size="lg" isLoading={createNote.isPending}>
+            Eintrag speichern
+          </Button>
+        </form>
+      </Dialog>
+
+      <Dialog isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} title="Standort bearbeiten">
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <Input
+            label="Name"
+            value={profileDraft.name}
+            onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))}
+            required
+          />
+          <Input
+            label="Adresse oder Kiez"
+            value={profileDraft.location}
+            onChange={(event) => setProfileDraft((current) => ({ ...current, location: event.target.value }))}
+            required
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Standorttyp"
+              value={profileDraft.siteType}
+              options={SITE_TYPE_OPTIONS}
+              onChange={(siteType) => setProfileDraft((current) => ({ ...current, siteType }))}
+            />
+            <SelectField
+              label="Stärke"
+              value={profileDraft.strength}
+              options={HIVE_STRENGTH_OPTIONS}
+              onChange={(strength) => setProfileDraft((current) => ({ ...current, strength }))}
+            />
+          </div>
+
+          <SelectField
+            label="Status"
+            value={profileDraft.status}
+            options={HIVE_STATUS_OPTIONS}
+            onChange={(status) => setProfileDraft((current) => ({ ...current, status }))}
+          />
+
+          <Textarea
+            label="Beschreibung"
+            rows={3}
+            value={profileDraft.siteDescription}
+            onChange={(event) =>
+              setProfileDraft((current) => ({ ...current, siteDescription: event.target.value }))
+            }
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Sonnenlage"
+              value={profileDraft.sunExposure}
+              onChange={(event) => setProfileDraft((current) => ({ ...current, sunExposure: event.target.value }))}
+            />
+            <Input
+              label="Windschutz"
+              value={profileDraft.windProtection}
+              onChange={(event) =>
+                setProfileDraft((current) => ({ ...current, windProtection: event.target.value }))
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Wasserquelle"
+              value={profileDraft.waterSource}
+              onChange={(event) => setProfileDraft((current) => ({ ...current, waterSource: event.target.value }))}
+            />
+            <Input
+              label="Sensible Umgebung"
+              value={profileDraft.sensitiveArea}
+              onChange={(event) =>
+                setProfileDraft((current) => ({ ...current, sensitiveArea: event.target.value }))
+              }
+            />
+          </div>
+
+          <Textarea
+            label="Nachbarschaftsnotiz"
+            rows={3}
+            value={profileDraft.neighborNotes}
+            onChange={(event) =>
+              setProfileDraft((current) => ({ ...current, neighborNotes: event.target.value }))
+            }
+          />
+
+          <Textarea
+            label="Interne Notiz"
+            rows={3}
+            value={profileDraft.notes}
+            onChange={(event) => setProfileDraft((current) => ({ ...current, notes: event.target.value }))}
+          />
+
+          <label className="flex items-start gap-3 rounded-[1.5rem] bg-surface-container-low px-4 py-4">
+            <input
+              type="checkbox"
+              checked={profileDraft.publicCardEnabled}
+              onChange={(event) =>
+                setProfileDraft((current) => ({ ...current, publicCardEnabled: event.target.checked }))
+              }
+              className="mt-1 h-4 w-4 rounded border-outline-variant text-primary"
+            />
+            <span className="space-y-1">
+              <span className="block font-semibold text-on-surface">Öffentliche Standortkarte</span>
+              <span className="block text-sm leading-6 text-on-surface-variant">
+                Bereitet einen kurzen Text für QR-Code, Aushang oder Rückfragen am Ort vor.
+              </span>
+            </span>
+          </label>
+
+          {profileDraft.publicCardEnabled && (
+            <div className="space-y-3 rounded-[1.5rem] surface-warm p-4">
+              <Input
+                label="Kartentitel"
+                value={profileDraft.publicCardTitle}
+                onChange={(event) =>
+                  setProfileDraft((current) => ({ ...current, publicCardTitle: event.target.value }))
+                }
+              />
+              <Textarea
+                label="Kartentext"
+                rows={3}
+                value={profileDraft.publicCardBody}
+                onChange={(event) =>
+                  setProfileDraft((current) => ({ ...current, publicCardBody: event.target.value }))
+                }
+              />
+            </div>
+          )}
+
+          <Button type="submit" size="lg" isLoading={updateHive.isPending}>
+            Änderungen sichern
           </Button>
         </form>
       </Dialog>

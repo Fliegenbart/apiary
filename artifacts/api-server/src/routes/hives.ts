@@ -43,6 +43,7 @@ router.post("/hives", requireAuth, async (req, res): Promise<void> => {
       ...parsed.data,
       strength: parsed.data.strength || "mittel",
       status: parsed.data.status || "aktiv",
+      publicCardEnabled: parsed.data.publicCardEnabled ?? false,
       userId: user.id,
     })
     .returning();
@@ -54,7 +55,7 @@ router.post("/hives", requireAuth, async (req, res): Promise<void> => {
     entityId: hive.id,
     hiveId: hive.id,
     actorUserId: user.id,
-    metadata: { name: hive.name, location: hive.location },
+    metadata: { name: hive.name, location: hive.location, siteType: hive.siteType ?? null },
     req,
   });
 
@@ -97,6 +98,16 @@ router.patch("/hives/:hiveId", requireAuth, async (req, res): Promise<void> => {
   if (parsed.data.weight !== undefined) updateData.weight = parsed.data.weight;
   if (parsed.data.temperature !== undefined) updateData.temperature = parsed.data.temperature;
   if (parsed.data.humidity !== undefined) updateData.humidity = parsed.data.humidity;
+  if (parsed.data.siteType !== undefined) updateData.siteType = parsed.data.siteType;
+  if (parsed.data.sunExposure !== undefined) updateData.sunExposure = parsed.data.sunExposure;
+  if (parsed.data.windProtection !== undefined) updateData.windProtection = parsed.data.windProtection;
+  if (parsed.data.waterSource !== undefined) updateData.waterSource = parsed.data.waterSource;
+  if (parsed.data.sensitiveArea !== undefined) updateData.sensitiveArea = parsed.data.sensitiveArea;
+  if (parsed.data.neighborNotes !== undefined) updateData.neighborNotes = parsed.data.neighborNotes;
+  if (parsed.data.siteDescription !== undefined) updateData.siteDescription = parsed.data.siteDescription;
+  if (parsed.data.publicCardEnabled !== undefined) updateData.publicCardEnabled = parsed.data.publicCardEnabled;
+  if (parsed.data.publicCardTitle !== undefined) updateData.publicCardTitle = parsed.data.publicCardTitle;
+  if (parsed.data.publicCardBody !== undefined) updateData.publicCardBody = parsed.data.publicCardBody;
 
   const [hive] = await db.update(hivesTable).set(updateData).where(eq(hivesTable.id, params.data.hiveId)).returning();
   if (!hive) {

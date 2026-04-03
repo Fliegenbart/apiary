@@ -13,6 +13,7 @@ import conditionsRouter from "./conditions";
 import learnRouter from "./learn";
 import businessRouter from "./business";
 import auditRouter from "./audit";
+import neighborhoodRouter from "./neighborhood";
 
 const router: IRouter = Router();
 
@@ -20,6 +21,7 @@ router.use(healthRouter);
 router.use(authRouter);
 router.use(hivesRouter);
 router.use(notesRouter);
+router.use(neighborhoodRouter);
 router.use(treatmentsRouter);
 router.use(queenRouter);
 router.use(photosRouter);

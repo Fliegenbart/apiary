@@ -10,3 +10,4 @@ export * from "./harvests";
 export * from "./hive-members";
 export * from "./invite-links";
 export * from "./audit-events";
+export * from "./neighborhood-logs";

@@ -4,7 +4,7 @@ const serverUrl = process.env.CAPACITOR_SERVER_URL?.trim();
 
 const config: CapacitorConfig = {
   appId: 'com.apiaryos.app',
-  appName: 'Apiary OS',
+  appName: 'SummSumm',
   webDir: 'dist',
   server: serverUrl
     ? {

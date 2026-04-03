@@ -20,7 +20,7 @@ export function getPhotoUploadFeedback(photo: PhotoUploadFeedbackInput) {
     return {
       title: "Foto gespeichert",
       description:
-        "Das Bild wurde lokal gespeichert und eine KI-Einschaetzung ist jetzt verfuegbar.",
+        "Das Bild ist gespeichert und die erste Einschätzung dazu liegt bereit.",
     };
   }
 
@@ -28,7 +28,7 @@ export function getPhotoUploadFeedback(photo: PhotoUploadFeedbackInput) {
     return {
       title: "Foto gespeichert",
       description:
-        "Das Bild wurde lokal gespeichert. Die KI-Einschaetzung konnte wegen einer Verbindungsstoerung gerade nicht geladen werden.",
+        "Das Bild ist gespeichert. Die Einordnung konnte wegen der Verbindung gerade nicht nachkommen.",
     };
   }
 
@@ -36,13 +36,13 @@ export function getPhotoUploadFeedback(photo: PhotoUploadFeedbackInput) {
     return {
       title: "Foto gespeichert",
       description:
-        "Das Bild wurde lokal gespeichert. Der KI-Dienst oder Server konnte das Foto gerade nicht auswerten.",
+        "Das Bild ist gespeichert. Die Einordnung war gerade nicht möglich.",
     };
   }
 
   return {
     title: "Foto gespeichert",
     description:
-      "Das Bild wurde lokal gespeichert. Die KI-Einschaetzung ist gerade nicht aktiv.",
+      "Das Bild ist gespeichert. Eine Einordnung ist auf diesem Gerät noch nicht eingerichtet.",
   };
 }
