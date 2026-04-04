@@ -3,7 +3,7 @@ import { eq, desc } from "drizzle-orm";
 import { db, voiceNotesTable } from "@workspace/db";
 import { ListVoiceNotesParams, UploadVoiceNoteParams } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
-import { deleteUploadedFile, isAllowedAudioMimeType, uploadAudio } from "../lib/upload";
+import { deleteUploadedFile, isAllowedAudioMimeType, uploadAudio, validateUploadedAudio } from "../lib/upload";
 import { requireHiveAccess, requireRequestUser } from "../lib/permissions";
 import { recordAuditEvent } from "../lib/audit";
 
@@ -42,6 +42,11 @@ router.post("/hives/:hiveId/voice-notes", requireAuth, uploadAudio.single("audio
   if (!isAllowedAudioMimeType(file.mimetype)) {
     await deleteUploadedFile(file.path);
     res.status(400).json({ error: "Ungültiger Audio-Dateityp" });
+    return;
+  }
+  if (!(await validateUploadedAudio(file.path, file.mimetype))) {
+    await deleteUploadedFile(file.path);
+    res.status(400).json({ error: "Die Audiodatei passt nicht zum gemeldeten Dateityp." });
     return;
   }
 

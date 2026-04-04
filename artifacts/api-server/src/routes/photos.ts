@@ -3,7 +3,7 @@ import { eq, desc } from "drizzle-orm";
 import { db, photosTable } from "@workspace/db";
 import { ListPhotosParams, UploadPhotoParams } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
-import { deleteUploadedFile, isAllowedPhotoMimeType, uploadPhoto } from "../lib/upload";
+import { deleteUploadedFile, isAllowedPhotoMimeType, uploadPhoto, validateUploadedPhoto } from "../lib/upload";
 import { requireHiveAccess, requireRequestUser } from "../lib/permissions";
 import { recordAuditEvent } from "../lib/audit";
 
@@ -57,6 +57,11 @@ router.post("/hives/:hiveId/photos", requireAuth, uploadPhoto.single("photo"), a
   if (!isAllowedPhotoMimeType(file.mimetype)) {
     await deleteUploadedFile(file.path);
     res.status(400).json({ error: "Ungültiger Foto-Dateityp" });
+    return;
+  }
+  if (!(await validateUploadedPhoto(file.path, file.mimetype))) {
+    await deleteUploadedFile(file.path);
+    res.status(400).json({ error: "Die Fotodatei passt nicht zum gemeldeten Dateityp." });
     return;
   }
 

@@ -613,15 +613,9 @@ function resolveAiEndpoint() {
 }
 
 function resolveAiHeaders() {
-  const headers: Record<string, string> = {
+  return {
     "Content-Type": "application/json",
   };
-  const sharedSecret = import.meta.env.VITE_AI_ANALYSIS_KEY?.trim();
-  if (sharedSecret) {
-    headers["x-ai-proxy-key"] = sharedSecret;
-  }
-
-  return headers;
 }
 
 async function fileToDataUrl(file: Blob): Promise<string> {
