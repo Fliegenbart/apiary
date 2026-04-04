@@ -1,9 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme inline {
   --font-sans: 'Manrope', sans-serif;
-  --font-display: 'Manrope', sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
 
   --color-background: #0f0c09;
   --color-foreground: #efe4cf;
@@ -107,7 +107,8 @@
   }
   
   h1, h2, h3, h4, h5, h6 {
-    @apply font-sans tracking-tight text-foreground;
+    font-family: var(--font-display);
+    @apply tracking-tight text-foreground;
   }
   
   /* Hide scrollbar for a cleaner mobile feel but allow scrolling */
@@ -132,11 +133,11 @@
   /* ── Typography ── */
   .text-display {
     font-family: var(--font-display);
-    @apply text-5xl font-semibold tracking-[-0.03em] leading-[1.02];
+    @apply text-5xl font-bold tracking-[-0.04em] leading-[0.98];
   }
   .text-headline {
     font-family: var(--font-display);
-    @apply text-3xl font-semibold tracking-[-0.02em];
+    @apply text-3xl font-bold tracking-[-0.03em];
   }
   .text-overline {
     @apply text-[10px] font-semibold uppercase tracking-[0.24em];
