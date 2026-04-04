@@ -9,6 +9,7 @@ import {
   getListPhotosQueryKey,
   getListVoiceNotesQueryKey,
   useCreateNote,
+  useGetConditions,
   useGetHive,
   useGetMe,
   useGetQueenHistory,
@@ -41,10 +42,20 @@ import {
 import { getPhotoUploadFeedback } from "@/lib/photo-upload-feedback";
 import { getAuditEntityLabel, getAuditMetadataLines } from "@/lib/audit-event-display";
 import {
+  FLIGHT_PATH_OPTIONS,
+  HEAT_RISK_OPTIONS,
   HIVE_STATUS_OPTIONS,
   HIVE_STRENGTH_OPTIONS,
+  INSPECTION_SPACE_OPTIONS,
+  SITE_ACCESS_OPTIONS,
   SITE_TYPE_OPTIONS,
 } from "@/lib/hive-profile";
+import {
+  deriveMicroclimateStatus,
+  deriveUrbanSiteProfile,
+  deriveUrbanSwarmAlert,
+  type UrbanHiveSnapshot,
+} from "@/lib/urban-insights";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -61,6 +72,7 @@ import {
   Plus,
   RadioTower,
   ShieldAlert,
+  ShieldCheck,
   Thermometer,
   Wind,
 } from "lucide-react";
@@ -76,6 +88,11 @@ type HiveProfileDraft = {
   windProtection: string;
   waterSource: string;
   sensitiveArea: string;
+  siteAccess: string;
+  inspectionSpace: string;
+  flightPath: string;
+  heatRisk: string;
+  siteSketch: string;
   neighborNotes: string;
   publicCardEnabled: boolean;
   publicCardTitle: string;
@@ -122,6 +139,7 @@ export default function HiveDetail() {
 
   const { data: currentUser } = useGetMe();
   const { data: hive, isLoading: isHiveLoading } = useGetHive(hiveId);
+  const { data: conditions } = useGetConditions();
   const { data: members } = useListMembers(hiveId, {
     query: {
       enabled: hiveId > 0,
@@ -189,6 +207,11 @@ export default function HiveDetail() {
     windProtection: "",
     waterSource: "",
     sensitiveArea: "",
+    siteAccess: "Mittel",
+    inspectionSpace: "Genug Platz",
+    flightPath: "Frei",
+    heatRisk: "Mittel",
+    siteSketch: "",
     neighborNotes: "",
     publicCardEnabled: false,
     publicCardTitle: "",
@@ -229,6 +252,11 @@ export default function HiveDetail() {
       windProtection: hive.windProtection || "",
       waterSource: hive.waterSource || "",
       sensitiveArea: hive.sensitiveArea || "",
+      siteAccess: (hive as UrbanHiveSnapshot).siteAccess || "Mittel",
+      inspectionSpace: (hive as UrbanHiveSnapshot).inspectionSpace || "Genug Platz",
+      flightPath: (hive as UrbanHiveSnapshot).flightPath || "Frei",
+      heatRisk: (hive as UrbanHiveSnapshot).heatRisk || "Mittel",
+      siteSketch: (hive as UrbanHiveSnapshot).siteSketch || "",
       neighborNotes: hive.neighborNotes || "",
       publicCardEnabled: hive.publicCardEnabled || false,
       publicCardTitle: hive.publicCardTitle || "",
@@ -268,7 +296,7 @@ export default function HiveDetail() {
       case "photo.upload":
         return "Bild festgehalten";
       case "voice_note.upload":
-        return "Sprachmoment gesichert";
+        return "Sprachnotiz gespeichert";
       case "neighborhood_log.create":
         return "Eintrag zur Nachbarschaft";
       default:
@@ -302,7 +330,7 @@ export default function HiveDetail() {
     setIsPhotoUploading(true);
     setPhotoUploadNotice({
       tone: "info",
-      message: "Das Bild wird gesichert. Wenn deine KI verbunden ist, kommt danach eine erste Einordnung dazu.",
+      message: "Foto wird hochgeladen. Wenn KI aktiviert ist, kommt danach eine erste Einordnung dazu.",
     });
 
     try {
@@ -315,11 +343,11 @@ export default function HiveDetail() {
       const message =
         error instanceof Error
           ? error.message
-          : "Das Bild konnte gerade nicht gesichert werden. Bitte versuche es später noch einmal.";
+          : "Foto konnte nicht gespeichert werden. Bitte versuch es später noch einmal.";
       setPhotoUploadNotice({ tone: "error", message });
       toast({
         variant: "destructive",
-        title: "Bild konnte nicht gespeichert werden",
+        title: "Foto konnte nicht gespeichert werden",
         description: message,
       });
     } finally {
@@ -333,21 +361,21 @@ export default function HiveDetail() {
     if (!file || !canEditHive) return;
 
     setIsVoiceUploading(true);
-    setVoiceUploadNotice("Sprachnotiz wird auf diesem Gerät gesichert.");
+    setVoiceUploadNotice("Sprachnotiz wird gespeichert.");
 
     try {
       await uploadVoiceNote.mutateAsync({ hiveId, data: { audio: file } });
       await queryClient.invalidateQueries({ queryKey: getListVoiceNotesQueryKey(hiveId) });
-      setVoiceUploadNotice("Sprachnotiz gespeichert. Du kannst sie später direkt wieder anhören.");
+      setVoiceUploadNotice("Sprachnotiz gespeichert.");
       toast({
         title: "Sprachnotiz gespeichert",
-        description: "Dein Eindruck ist jetzt direkt beim Volk abgelegt.",
+        description: "Die Aufnahme ist jetzt direkt beim Volk gespeichert.",
       });
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : "Die Sprachnotiz konnte gerade nicht gespeichert werden.";
+          : "Sprachnotiz konnte nicht gespeichert werden.";
       setVoiceUploadNotice(message);
       toast({
         variant: "destructive",
@@ -364,6 +392,12 @@ export default function HiveDetail() {
     prevTabIndex.current = activeTabIndex;
     setActiveTab(tabKey);
   };
+
+  const urbanHive = (hive ?? {}) as UrbanHiveSnapshot;
+  const siteProfile = deriveUrbanSiteProfile(urbanHive);
+  const microclimate = deriveMicroclimateStatus(urbanHive, conditions ?? {});
+  const swarmStatus = deriveUrbanSwarmAlert({ hive: urbanHive, check: {} });
+  const sitePhoto = photos?.[0] ?? null;
 
   if (isHiveLoading || !hive) {
     return (
@@ -407,7 +441,7 @@ export default function HiveDetail() {
             {canEditHive && (
               <Button size="sm" variant="outline" rounded onClick={() => setIsProfileOpen(true)}>
                 <PencilLine className="h-4 w-4" />
-                Profil
+                Bearbeiten
               </Button>
             )}
           </div>
@@ -441,11 +475,16 @@ export default function HiveDetail() {
           <p className="font-sans text-xl font-semibold text-on-surface">
             {hive.siteDescription || "Zu diesem Standort gibt es noch keine Beschreibung."}
           </p>
+          <p className="text-sm leading-6 text-on-surface-variant">{siteProfile.summary}</p>
           <div className="flex flex-wrap gap-2 text-xs">
             {hive.sunExposure && <Badge variant="outline">Licht: {hive.sunExposure}</Badge>}
             {hive.windProtection && <Badge variant="outline">Wind: {hive.windProtection}</Badge>}
             {hive.waterSource && <Badge variant="outline">Wasser: {hive.waterSource}</Badge>}
-            {hive.sensitiveArea && <Badge variant="warning">Sensibel: {hive.sensitiveArea}</Badge>}
+            {urbanHive.heatRisk && <Badge variant="gold">Hitze: {urbanHive.heatRisk}</Badge>}
+            {hive.sensitiveArea && <Badge variant="warning">Sensibler Bereich: {hive.sensitiveArea}</Badge>}
+            <Badge variant={siteProfile.level === "high" ? "warning" : siteProfile.level === "medium" ? "gold" : "sage"}>
+              {siteProfile.title}
+            </Badge>
           </div>
         </Card>
 
@@ -505,21 +544,143 @@ export default function HiveDetail() {
                 <div className="grid grid-cols-2 gap-3">
                   <Card className="space-y-2 p-4">
                     <p className="text-overline text-secondary">Standorttyp</p>
-                    <p className="text-sm text-on-surface">{hive.siteType || "Noch nicht festgehalten"}</p>
+                    <p className="text-sm text-on-surface">{hive.siteType || "Noch nicht eingetragen"}</p>
                   </Card>
                   <Card className="space-y-2 p-4">
                     <p className="text-overline text-secondary">Wasserquelle</p>
-                    <p className="text-sm text-on-surface">{hive.waterSource || "Noch nicht festgehalten"}</p>
+                    <p className="text-sm text-on-surface">{hive.waterSource || "Noch nicht eingetragen"}</p>
+                  </Card>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Card className="space-y-2 p-4">
+                    <p className="text-overline text-secondary">Zugang</p>
+                    <p className="text-sm text-on-surface">{urbanHive.siteAccess || "Noch nicht eingetragen"}</p>
+                  </Card>
+                  <Card className="space-y-2 p-4">
+                    <p className="text-overline text-secondary">Inspektionsfläche</p>
+                    <p className="text-sm text-on-surface">{urbanHive.inspectionSpace || "Noch nicht eingetragen"}</p>
+                  </Card>
+                  <Card className="space-y-2 p-4">
+                    <p className="text-overline text-secondary">Flugweg</p>
+                    <p className="text-sm text-on-surface">{urbanHive.flightPath || "Noch nicht eingetragen"}</p>
+                  </Card>
+                  <Card className="space-y-2 p-4">
+                    <p className="text-overline text-secondary">Hitzestress</p>
+                    <p className="text-sm text-on-surface">{urbanHive.heatRisk || "Noch nicht eingetragen"}</p>
+                  </Card>
+                </div>
+
+                <Card
+                  variant={
+                    siteProfile.level === "high"
+                      ? "warm"
+                      : siteProfile.level === "medium"
+                        ? "filled"
+                        : "glass"
+                  }
+                  className="space-y-3 p-5"
+                >
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-primary" />
+                    <p className="font-semibold text-on-surface">Standort-Risiko</p>
+                  </div>
+                  <p className="font-sans text-xl font-semibold text-on-surface">{siteProfile.title}</p>
+                  <p className="text-sm leading-6 text-on-surface-variant">{siteProfile.summary}</p>
+                  {siteProfile.flags.length > 0 && (
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {siteProfile.flags.map((flag) => (
+                        <Badge
+                          key={flag}
+                          variant={siteProfile.level === "high" ? "warning" : "outline"}
+                        >
+                          {flag}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Card
+                    variant={
+                      microclimate.level === "high"
+                        ? "warm"
+                        : microclimate.level === "medium"
+                          ? "filled"
+                          : "glass"
+                    }
+                    className="space-y-3 p-5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Thermometer className="h-4 w-4 text-primary" />
+                      <p className="font-semibold text-on-surface">Mikroklima heute</p>
+                    </div>
+                    <p className="text-sm leading-6 text-on-surface-variant">{microclimate.summary}</p>
+                    {conditions && (
+                      <p className="text-xs text-on-surface-variant/80">
+                        Wetter gerade: {conditions.temperature}°C · {conditions.windSpeed} km/h Wind
+                      </p>
+                    )}
+                  </Card>
+
+                  <Card
+                    variant={
+                      swarmStatus.level === "red"
+                        ? "warm"
+                        : swarmStatus.level === "yellow"
+                          ? "filled"
+                          : "glass"
+                    }
+                    className="space-y-3 p-5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-primary" />
+                      <p className="font-semibold text-on-surface">Schwarmstatus</p>
+                    </div>
+                    <p className="font-sans text-xl font-semibold text-on-surface">{swarmStatus.title}</p>
+                    <p className="text-sm leading-6 text-on-surface-variant">{swarmStatus.message}</p>
+                    <p className="text-xs text-on-surface-variant/80">
+                      Richtwert: spätestens in {swarmStatus.followUpDays} Tagen wieder kurz schauen.
+                    </p>
                   </Card>
                 </div>
 
                 <Card className="space-y-3 p-5">
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="h-4 w-4 text-primary" />
-                    <p className="font-semibold text-on-surface">Nachbarschaft</p>
+                    <p className="font-semibold text-on-surface">Umfeld</p>
                   </div>
                   <p className="text-sm leading-6 text-on-surface-variant">
-                    {hive.neighborNotes || "Noch nichts dazu notiert, wie dieser Ort nach außen wirkt."}
+                    {hive.neighborNotes || "Noch keine Hinweise zum Umfeld eingetragen."}
+                  </p>
+                </Card>
+
+                <Card className="space-y-3 p-5">
+                  <div className="flex items-center gap-2">
+                    <Camera className="h-4 w-4 text-primary" />
+                    <p className="font-semibold text-on-surface">Standortfoto oder Skizze</p>
+                  </div>
+                  {sitePhoto ? (
+                    <div className="space-y-3">
+                      <div className="overflow-hidden rounded-[1.5rem]">
+                        <img
+                          src={sitePhoto.url}
+                          alt={`Standortfoto von ${hive.name}`}
+                          className="aspect-[16/10] w-full object-cover"
+                        />
+                      </div>
+                      <p className="text-xs text-on-surface-variant">
+                        Letztes Foto vom {formatDate(sitePhoto.createdAt)}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-sm leading-6 text-on-surface-variant">
+                      Noch kein Foto hinterlegt. Du kannst im Reiter Fotos schnell ein Standortbild ergänzen.
+                    </p>
+                  )}
+                  <p className="text-sm leading-6 text-on-surface-variant">
+                    {urbanHive.siteSketch || "Noch keine Skizze oder Zugangsnotiz hinterlegt."}
                   </p>
                 </Card>
 
@@ -527,14 +688,14 @@ export default function HiveDetail() {
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-semibold text-on-surface">Öffentliche Standortkarte</p>
                     <Badge variant={hive.publicCardEnabled ? "gold" : "outline"}>
-                      {hive.publicCardEnabled ? "Sichtbar" : "Vorbereitet"}
+                      {hive.publicCardEnabled ? "Aktiv" : "Inaktiv"}
                     </Badge>
                   </div>
                   <p className="font-sans text-xl font-semibold text-on-surface">
-                    {hive.publicCardTitle || "Noch ohne Titel"}
+                    {hive.publicCardTitle || "Noch kein Titel"}
                   </p>
                   <p className="text-sm leading-6 text-on-surface-variant">
-                    {hive.publicCardBody || "Hier kann später ein kurzer Text für QR, Aushang oder Rückfragen stehen."}
+                    {hive.publicCardBody || "Hier kannst du einen kurzen Text für QR-Code oder Aushang hinterlegen."}
                   </p>
                 </Card>
               </div>
@@ -543,7 +704,7 @@ export default function HiveDetail() {
             {activeTab === "logbuch" && (
               <div className="space-y-4">
                 <SectionHeader
-                  overline="Feldnotizen"
+                  overline="Notizen"
                   title="Notizen"
                   action={
                     <Button
@@ -561,7 +722,7 @@ export default function HiveDetail() {
 
                 {!canEditHive && (
                   <p className="text-xs text-on-surface-variant">
-                    Neue Einträge sind nur für Mitbetreuende, Admins und Besitz möglich.
+                    Neue Einträge können nur Mitbetreuende, Admins und Besitzer anlegen.
                   </p>
                 )}
 
@@ -585,8 +746,8 @@ export default function HiveDetail() {
                 ) : (
                   <EmptyState
                     icon={Leaf}
-                    title="Noch keine Feldnotiz"
-                    description="Ein kurzer Satz nach der Durchsicht hilft später oft mehr als gutes Erinnern."
+                    title="Noch keine Notiz"
+                    description="Der erste Eintrag erscheint hier, sobald du etwas notierst."
                   />
                 )}
               </div>
@@ -594,7 +755,7 @@ export default function HiveDetail() {
 
             {activeTab === "pflege" && (
               <div className="space-y-4">
-                <SectionHeader overline="Pflegeschritte" title="Was geplant oder erledigt ist" />
+                <SectionHeader overline="Pflegeschritte" title="Geplant und erledigt" />
                 
 
                 {treatments && treatments.length > 0 ? (
@@ -603,7 +764,7 @@ export default function HiveDetail() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h3 className="font-semibold text-on-surface">{treatment.type}</h3>
-                          <p className="mt-1 text-sm text-on-surface-variant">{treatment.product || "Kein Produkt hinterlegt"}</p>
+                          <p className="mt-1 text-sm text-on-surface-variant">{treatment.product || "Kein Produkt eingetragen"}</p>
                         </div>
                         <Badge variant={treatment.status === "Erledigt" ? "sage" : "gold"}>{treatment.status}</Badge>
                       </div>
@@ -618,7 +779,7 @@ export default function HiveDetail() {
                   <EmptyState
                     icon={Calendar}
                     title="Noch kein Pflegeschritt"
-                    description="Sobald etwas geplant ist, bleibt es hier als klarer Verlauf sichtbar."
+                    description="Geplante Maßnahmen erscheinen hier."
                   />
                 )}
               </div>
@@ -626,7 +787,7 @@ export default function HiveDetail() {
 
             {activeTab === "königin" && (
               <div className="space-y-4">
-                <SectionHeader overline="Königin" title="Linie und Verlauf" />
+                <SectionHeader overline="Königin" title="Verlauf" />
 
                 {queenHistory && queenHistory.length > 0 ? (
                   queenHistory.map((queen) => (
@@ -642,7 +803,7 @@ export default function HiveDetail() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-on-surface">
-                          {queen.queenName || "Unbenannt"}{" "}
+                          {queen.queenName || "Ohne Namen"}{" "}
                           <span className="text-sm font-normal text-on-surface-variant">({queen.breed})</span>
                         </h3>
                         <p className="mt-1 text-sm text-on-surface-variant">Eingesetzt: {formatDate(queen.introduced)}</p>
@@ -655,8 +816,8 @@ export default function HiveDetail() {
                 ) : (
                   <EmptyState
                     icon={Leaf}
-                    title="Noch kein Verlauf zur Königin"
-                    description="Wenn du später Linien oder Wechsel notierst, findest du sie hier in zeitlicher Reihenfolge wieder."
+                    title="Noch kein Eintrag zur Königin"
+                    description="Informationen zur Königin erscheinen hier, sobald du sie ergänzt."
                   />
                 )}
               </div>
@@ -664,7 +825,7 @@ export default function HiveDetail() {
 
             {activeTab === "media" && (
               <div className="space-y-4">
-                <SectionHeader overline="Feldbilder" title="Bilder" />
+                <SectionHeader overline="Fotos" title="Fotos" />
 
                 <Card variant="warm" className="space-y-5 px-6 py-6 text-center">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[1.75rem] bg-secondary-container text-primary">
@@ -675,9 +836,9 @@ export default function HiveDetail() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-headline text-on-surface">Bild sichern</h3>
+                    <h3 className="text-headline text-on-surface">Foto hinzufügen</h3>
                     <p className="text-sm leading-6 text-on-surface-variant">
-                      Bilder helfen dir, Entwicklung später besser nachzuvollziehen. Wenn deine KI verbunden ist, kommt eine erste Einordnung dazu.
+                      Fotos helfen dir, Entwicklungen später besser nachzuvollziehen. Wenn KI aktiviert ist, kommt eine erste Einordnung dazu.
                     </p>
                   </div>
                   <label
@@ -687,7 +848,7 @@ export default function HiveDetail() {
                     )}
                   >
                     <div className="inline-flex items-center justify-center rounded-[1.25rem] bg-primary px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_36px_rgba(29,33,29,0.22)]">
-                      Bild hinzufügen
+                      Foto auswählen
                     </div>
                     <input
                       type="file"
@@ -760,8 +921,8 @@ export default function HiveDetail() {
                     <div className="col-span-2">
                       <EmptyState
                         icon={Camera}
-                        title="Noch kein Bild am Ort"
-                        description="Ein erstes Bild hilft sofort, Entwicklungen später besser einzuordnen."
+                        title="Noch kein Foto"
+                        description="Das erste Foto erscheint hier, sobald du eins hochlädst."
                       />
                     </div>
                   )}
@@ -771,7 +932,7 @@ export default function HiveDetail() {
 
             {activeTab === "voice" && (
               <div className="space-y-4">
-                <SectionHeader overline="Sprachnotizen" title="Audio" />
+                <SectionHeader overline="Sprachnotizen" title="Sprachnotizen" />
 
                 <Card className="space-y-4 p-5">
                   <div className="flex items-center gap-3">
@@ -783,7 +944,7 @@ export default function HiveDetail() {
                       )}
                     </div>
                     <div>
-                      <p className="font-semibold text-on-surface">Sprachnotiz sichern</p>
+                      <p className="font-semibold text-on-surface">Sprachnotiz hinzufügen</p>
                       <p className="text-sm text-on-surface-variant">
                         Für alles, was du lieber direkt einsprichst.
                       </p>
@@ -797,7 +958,7 @@ export default function HiveDetail() {
                     )}
                   >
                     <div className="inline-flex items-center justify-center rounded-[1.25rem] bg-primary px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_36px_rgba(29,33,29,0.22)]">
-                      Sprachnotiz aufnehmen
+                      Aufnahme auswählen
                     </div>
                     <input
                       type="file"
@@ -837,7 +998,7 @@ export default function HiveDetail() {
                   <EmptyState
                     icon={Mic}
                     title="Noch keine Sprachnotiz"
-                    description="Wenn Tippen gerade nicht passt, reicht hier auch ein kurzer Satz ins Mikrofon."
+                    description="Die erste Sprachnotiz erscheint hier, sobald du eine Aufnahme speicherst."
                   />
                 )}
               </div>
@@ -878,7 +1039,7 @@ export default function HiveDetail() {
                   <EmptyState
                     icon={RadioTower}
                     title="Noch keine Aktivität"
-                    description="Hier taucht später auf, was sich an diesem Standort verändert hat."
+                    description="Änderungen an diesem Standort erscheinen hier."
                   />
                 )}
               </div>
@@ -887,7 +1048,7 @@ export default function HiveDetail() {
         </AnimatePresence>
       </div>
 
-      <Dialog isOpen={isNoteOpen} onClose={() => setIsNoteOpen(false)} title="Neue Feldnotiz">
+      <Dialog isOpen={isNoteOpen} onClose={() => setIsNoteOpen(false)} title="Neue Notiz">
         <form onSubmit={handleAddNote} className="space-y-4">
           <div className="space-y-2">
             <label className="ml-1 text-overline text-secondary">Art</label>
@@ -918,7 +1079,7 @@ export default function HiveDetail() {
             onChange={(event) => setNewNote((current) => ({ ...current, content: event.target.value }))}
             rows={5}
             required
-            placeholder="Zum Beispiel: Ruhiger Flug, viel Pollen, Futter noch ausreichend."
+            placeholder="Zum Beispiel: Ruhiger Flug, viel Pollen, Futter reicht noch."
           />
           <Button type="submit" size="lg" isLoading={createNote.isPending}>
             Eintrag speichern
@@ -1002,6 +1163,47 @@ export default function HiveDetail() {
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Zugang"
+              value={profileDraft.siteAccess}
+              options={SITE_ACCESS_OPTIONS}
+              onChange={(siteAccess) => setProfileDraft((current) => ({ ...current, siteAccess }))}
+            />
+            <SelectField
+              label="Inspektionsfläche"
+              value={profileDraft.inspectionSpace}
+              options={INSPECTION_SPACE_OPTIONS}
+              onChange={(inspectionSpace) =>
+                setProfileDraft((current) => ({ ...current, inspectionSpace }))
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Flugweg"
+              value={profileDraft.flightPath}
+              options={FLIGHT_PATH_OPTIONS}
+              onChange={(flightPath) => setProfileDraft((current) => ({ ...current, flightPath }))}
+            />
+            <SelectField
+              label="Hitzestress"
+              value={profileDraft.heatRisk}
+              options={HEAT_RISK_OPTIONS}
+              onChange={(heatRisk) => setProfileDraft((current) => ({ ...current, heatRisk }))}
+            />
+          </div>
+
+          <Textarea
+            label="Skizze oder Zugangsnotiz"
+            rows={3}
+            value={profileDraft.siteSketch}
+            onChange={(event) =>
+              setProfileDraft((current) => ({ ...current, siteSketch: event.target.value }))
+            }
+          />
+
           <Textarea
             label="Nachbarschaftsnotiz"
             rows={3}
@@ -1030,7 +1232,7 @@ export default function HiveDetail() {
             <span className="space-y-1">
               <span className="block font-semibold text-on-surface">Öffentliche Standortkarte</span>
               <span className="block text-sm leading-6 text-on-surface-variant">
-                Bereitet einen kurzen Text für QR-Code, Aushang oder Rückfragen am Ort vor.
+                Hinterlegt einen kurzen Text für QR-Code oder Aushang.
               </span>
             </span>
           </label>
@@ -1056,7 +1258,7 @@ export default function HiveDetail() {
           )}
 
           <Button type="submit" size="lg" isLoading={updateHive.isPending}>
-            Änderungen sichern
+            Änderungen speichern
           </Button>
         </form>
       </Dialog>

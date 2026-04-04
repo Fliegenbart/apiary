@@ -6,6 +6,7 @@ import type {
   CreateInviteLinkBody,
   CreateNeighborhoodLogBody,
   CreateNoteBody,
+  CreateTreatmentBody,
   Hive,
   HiveMember,
   InviteLink,
@@ -50,8 +51,12 @@ export type HiveAuditEvent = {
 };
 
 type LocalUser = AuthUser & {
-  password: string;
+  passwordHash: string;
   createdAt: string;
+};
+
+type PersistedLocalUser = Partial<LocalUser> & {
+  password?: string;
 };
 
 type IdBucket =
@@ -199,6 +204,79 @@ function cloneValue<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+function getWebCrypto(): Crypto {
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.subtle) {
+    throw new Error("Sichere lokale Speicherung ist auf diesem Gerät nicht verfügbar.");
+  }
+
+  return cryptoApi;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const normalized = hex.trim();
+  const bytes = new Uint8Array(normalized.length / 2);
+  for (let index = 0; index < bytes.length; index += 1) {
+    bytes[index] = Number.parseInt(normalized.slice(index * 2, index * 2 + 2), 16);
+  }
+
+  return bytes;
+}
+
+function createSaltHex(): string {
+  const bytes = new Uint8Array(16);
+  getWebCrypto().getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+async function derivePasswordHash(password: string, saltHex: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const saltBytes = Uint8Array.from(hexToBytes(saltHex)) as unknown as BufferSource;
+  const key = await getWebCrypto().subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await getWebCrypto().subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: saltBytes,
+      iterations: 120000,
+      hash: "SHA-256",
+    },
+    key,
+    256,
+  );
+
+  return bytesToHex(new Uint8Array(bits));
+}
+
+async function hashLocalPassword(password: string): Promise<string> {
+  const salt = createSaltHex();
+  const hash = await derivePasswordHash(password, salt);
+  return `pbkdf2:${salt}:${hash}`;
+}
+
+async function verifyLocalPassword(password: string, stored: string): Promise<boolean> {
+  if (!stored.startsWith("pbkdf2:")) {
+    return stored === password;
+  }
+
+  const [, salt, expectedHash] = stored.split(":");
+  if (!salt || !expectedHash) {
+    return false;
+  }
+
+  const actualHash = await derivePasswordHash(password, salt);
+  return actualHash === expectedHash;
+}
+
 function getStorage(): Storage | null {
   if (typeof window === "undefined") return null;
   try {
@@ -217,7 +295,31 @@ function normalizeState(input: unknown): LocalState {
   const raw = input as Partial<LocalState>;
 
   return {
-    users: Array.isArray(raw.users) ? raw.users : base.users,
+    users: Array.isArray(raw.users)
+      ? raw.users
+          .map((user) => {
+            const persisted = user as PersistedLocalUser;
+            if (typeof persisted.id !== "number" || typeof persisted.name !== "string" || typeof persisted.email !== "string") {
+              return null;
+            }
+
+            const passwordHash =
+              typeof persisted.passwordHash === "string"
+                ? persisted.passwordHash
+                : typeof persisted.password === "string"
+                  ? persisted.password
+                  : "";
+
+            return {
+              id: persisted.id,
+              name: persisted.name,
+              email: persisted.email,
+              passwordHash,
+              createdAt: typeof persisted.createdAt === "string" ? persisted.createdAt : new Date().toISOString(),
+            } satisfies LocalUser;
+          })
+          .filter((user): user is LocalUser => Boolean(user))
+      : base.users,
     sessionUserId: typeof raw.sessionUserId === "number" ? raw.sessionUserId : null,
     hives: Array.isArray(raw.hives)
       ? raw.hives.map((hive) => ({
@@ -229,6 +331,11 @@ function normalizeState(input: unknown): LocalState {
           sensitiveArea: typeof hive?.sensitiveArea === "string" ? hive.sensitiveArea : null,
           neighborNotes: typeof hive?.neighborNotes === "string" ? hive.neighborNotes : null,
           siteDescription: typeof hive?.siteDescription === "string" ? hive.siteDescription : null,
+          siteAccess: typeof hive?.siteAccess === "string" ? hive.siteAccess : null,
+          inspectionSpace: typeof hive?.inspectionSpace === "string" ? hive.inspectionSpace : null,
+          flightPath: typeof hive?.flightPath === "string" ? hive.flightPath : null,
+          heatRisk: typeof hive?.heatRisk === "string" ? hive.heatRisk : null,
+          siteSketch: typeof hive?.siteSketch === "string" ? hive.siteSketch : null,
           publicCardEnabled: typeof hive?.publicCardEnabled === "boolean" ? hive.publicCardEnabled : false,
           publicCardTitle: typeof hive?.publicCardTitle === "string" ? hive.publicCardTitle : null,
           publicCardBody: typeof hive?.publicCardBody === "string" ? hive.publicCardBody : null,
@@ -543,6 +650,18 @@ function resolveAiEndpoint() {
   return `${apiBase}/ai/analyze-photo`;
 }
 
+function resolveAiHeaders() {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const sharedSecret = import.meta.env.VITE_AI_ANALYSIS_KEY?.trim();
+  if (sharedSecret) {
+    headers["x-ai-proxy-key"] = sharedSecret;
+  }
+
+  return headers;
+}
+
 async function fileToDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -619,9 +738,7 @@ async function analyzePhotoIfConfigured(
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: resolveAiHeaders(),
       body: JSON.stringify({
         imageDataUrl,
         hiveName: hive?.name ?? null,
@@ -687,6 +804,8 @@ export async function registerLocalUser(registerBody: RegisterBody): Promise<Aut
     throw new Error("Bitte fülle Name, E-Mail und Passwort aus.");
   }
 
+  const passwordHash = await hashLocalPassword(password);
+
   return updateState((state) => {
     const existing = state.users.find((user) => user.email.toLowerCase() === email);
     if (existing) {
@@ -697,7 +816,7 @@ export async function registerLocalUser(registerBody: RegisterBody): Promise<Aut
       id: nextId(state, "user"),
       name,
       email,
-      password,
+      passwordHash,
       createdAt: nowIso(),
     };
 
@@ -720,10 +839,15 @@ export async function loginLocalUser(loginBody: LoginBody): Promise<AuthUser> {
   const email = loginBody.email.trim().toLowerCase();
   const password = loginBody.password.trim();
 
-  return updateState((state) => {
+  return updateState(async (state) => {
     const user = state.users.find((entry) => entry.email.toLowerCase() === email);
-    if (!user || user.password !== password) {
+    const isValid = user ? await verifyLocalPassword(password, user.passwordHash) : false;
+    if (!user || !isValid) {
       throw new Error("Die lokalen Anmeldedaten passen nicht.");
+    }
+
+    if (!user.passwordHash.startsWith("pbkdf2:")) {
+      user.passwordHash = await hashLocalPassword(password);
     }
 
     state.sessionUserId = user.id;
@@ -800,6 +924,11 @@ export async function createLocalHive(data: CreateHiveBody): Promise<Hive> {
       sensitiveArea: trimOptionalText(data.sensitiveArea),
       neighborNotes: trimOptionalText(data.neighborNotes),
       siteDescription: trimOptionalText(data.siteDescription),
+      siteAccess: trimOptionalText(data.siteAccess),
+      inspectionSpace: trimOptionalText(data.inspectionSpace),
+      flightPath: trimOptionalText(data.flightPath),
+      heatRisk: trimOptionalText(data.heatRisk),
+      siteSketch: trimOptionalText(data.siteSketch),
       publicCardEnabled: data.publicCardEnabled ?? false,
       publicCardTitle: trimOptionalText(data.publicCardTitle),
       publicCardBody: trimOptionalText(data.publicCardBody),
@@ -869,6 +998,11 @@ export async function updateLocalHive(hiveId: number, body: UpdateHiveBody): Pro
     if (body.sensitiveArea !== undefined) assign("sensitiveArea", trimOptionalText(body.sensitiveArea));
     if (body.neighborNotes !== undefined) assign("neighborNotes", trimOptionalText(body.neighborNotes));
     if (body.siteDescription !== undefined) assign("siteDescription", trimOptionalText(body.siteDescription));
+    if (body.siteAccess !== undefined) assign("siteAccess", trimOptionalText(body.siteAccess));
+    if (body.inspectionSpace !== undefined) assign("inspectionSpace", trimOptionalText(body.inspectionSpace));
+    if (body.flightPath !== undefined) assign("flightPath", trimOptionalText(body.flightPath));
+    if (body.heatRisk !== undefined) assign("heatRisk", trimOptionalText(body.heatRisk));
+    if (body.siteSketch !== undefined) assign("siteSketch", trimOptionalText(body.siteSketch));
     if (body.publicCardEnabled !== undefined) assign("publicCardEnabled", body.publicCardEnabled);
     if (body.publicCardTitle !== undefined) assign("publicCardTitle", trimOptionalText(body.publicCardTitle));
     if (body.publicCardBody !== undefined) assign("publicCardBody", trimOptionalText(body.publicCardBody));
@@ -1034,6 +1168,12 @@ export async function createLocalNote(hiveId: number, body: CreateNoteBody): Pro
     };
 
     state.notes.unshift(note);
+    if (note.type === "Check") {
+      const hive = state.hives.find((entry) => entry.id === hiveId);
+      if (hive) {
+        hive.lastInspection = note.createdAt;
+      }
+    }
     createAuditEvent(state, {
       action: "note.create",
       entityType: "note",
@@ -1044,6 +1184,55 @@ export async function createLocalNote(hiveId: number, body: CreateNoteBody): Pro
     });
 
     return note as Note;
+  });
+}
+
+export async function createLocalTreatment(
+  hiveId: number,
+  body: CreateTreatmentBody,
+): Promise<Treatment> {
+  const type = body.type.trim();
+  if (!type) {
+    throw new Error("Bitte gib kurz an, was als Nächstes ansteht.");
+  }
+
+  return updateState((state) => {
+    const user = getCurrentUserFromState(state);
+    const hive = state.hives.find((entry) => entry.id === hiveId);
+    if (!hive) {
+      throw new Error("Das Volk wurde nicht gefunden.");
+    }
+
+    const treatment: Treatment & {
+      createdAt: string;
+      plannedDate: string;
+      completedDate?: string | null;
+    } = {
+      id: nextId(state, "treatment"),
+      hiveId,
+      hiveName: hive.name,
+      userId: user.id,
+      type,
+      product: body.product?.trim() || null,
+      dosage: body.dosage?.trim() || null,
+      status: body.status,
+      plannedDate: new Date(body.plannedDate).toISOString(),
+      completedDate: null,
+      notes: body.notes?.trim() || null,
+      createdAt: nowIso(),
+    };
+
+    state.treatments.unshift(treatment);
+    createAuditEvent(state, {
+      action: "treatment.create",
+      entityType: "treatment",
+      entityId: treatment.id,
+      actorUserId: user.id,
+      hiveId,
+      metadata: { type: treatment.type, plannedDate: treatment.plannedDate },
+    });
+
+    return treatment as Treatment;
   });
 }
 

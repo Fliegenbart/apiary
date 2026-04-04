@@ -60,6 +60,16 @@ export interface Hive {
   neighborNotes?: string | null;
   /** @nullable */
   siteDescription?: string | null;
+  /** @nullable */
+  siteAccess?: string | null;
+  /** @nullable */
+  inspectionSpace?: string | null;
+  /** @nullable */
+  flightPath?: string | null;
+  /** @nullable */
+  heatRisk?: string | null;
+  /** @nullable */
+  siteSketch?: string | null;
   publicCardEnabled: boolean;
   /** @nullable */
   publicCardTitle?: string | null;
@@ -90,6 +100,16 @@ export interface CreateHiveBody {
   neighborNotes?: string | null;
   /** @nullable */
   siteDescription?: string | null;
+  /** @nullable */
+  siteAccess?: string | null;
+  /** @nullable */
+  inspectionSpace?: string | null;
+  /** @nullable */
+  flightPath?: string | null;
+  /** @nullable */
+  heatRisk?: string | null;
+  /** @nullable */
+  siteSketch?: string | null;
   publicCardEnabled?: boolean;
   /** @nullable */
   publicCardTitle?: string | null;
@@ -126,6 +146,16 @@ export interface UpdateHiveBody {
   neighborNotes?: string | null;
   /** @nullable */
   siteDescription?: string | null;
+  /** @nullable */
+  siteAccess?: string | null;
+  /** @nullable */
+  inspectionSpace?: string | null;
+  /** @nullable */
+  flightPath?: string | null;
+  /** @nullable */
+  heatRisk?: string | null;
+  /** @nullable */
+  siteSketch?: string | null;
   publicCardEnabled?: boolean;
   /** @nullable */
   publicCardTitle?: string | null;

@@ -55,9 +55,9 @@ export default function Learn() {
           transition={{ duration: 0.5 }}
         >
           <p className="text-overline text-secondary">Saison</p>
-          <h1 className="mt-2 text-display text-primary">Wissen</h1>
+          <h1 className="mt-2 text-display text-primary">Saison</h1>
           <p className="mt-2 max-w-[22rem] text-balance text-sm leading-6 text-on-surface-variant">
-            Hinweise für den nächsten Blick ans Volk, passend zu Wetter und Jahreszeit.
+            Einfache Hinweise dazu, was in dieser Jahreszeit gerade typisch und sinnvoll ist.
           </p>
         </motion.section>
 
@@ -74,7 +74,7 @@ export default function Learn() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
               <div className="absolute bottom-0 left-0 right-0 p-6">
                 <Badge className="bg-white/15 text-white border-white/20" variant="outline">
-                  Gerade passend
+                  Aktuell
                 </Badge>
                 <h2 className="mt-3 font-sans text-3xl font-bold leading-tight text-white">
                   {featured.title}
@@ -111,7 +111,7 @@ export default function Learn() {
 
         {/* ── Seasonal tips — horizontal scroll ── */}
         <section className="space-y-3">
-          <SectionHeader overline="Saisonale Tipps" title="Gerade passend" />
+          <SectionHeader overline="Typische Aufgaben" title="Aktuell wichtig" />
 
           <div className="flex gap-3 overflow-x-auto pb-2 -mx-5 px-5">
             {seasonalTips.map((tip) => {
@@ -136,7 +136,7 @@ export default function Learn() {
 
         {/* ── Article list — compact style ── */}
         <section className="space-y-4 pb-8">
-          <SectionHeader overline="Zum Vertiefen" title="Weiterlesen" />
+          <SectionHeader overline="Wenn du mehr wissen willst" title="Weiterlesen" />
 
           <div className="space-y-3">
             {rest.map((item, index) => {

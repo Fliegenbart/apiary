@@ -63,9 +63,9 @@ export default function Business() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-overline text-secondary">Ernte & Herkunft</p>
-              <h1 className="mt-2 text-display text-primary">Honig</h1>
+              <h1 className="mt-2 text-display text-primary">Honigjournal</h1>
               <p className="mt-2 max-w-[20rem] text-sm leading-6 text-on-surface-variant">
-                Hier siehst du Ernte, Gläser und Verkäufe.
+                Hier sammelst du Ernte, Chargen und die wichtigsten Notizen zu deinem Honig.
               </p>
             </div>
             <Badge variant="gold" size="lg">
@@ -78,7 +78,7 @@ export default function Business() {
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.2),transparent_40%)]" />
               <div className="relative flex items-end justify-between gap-3">
                 <div>
-                  <p className="text-overline text-white/70">Eingetragen</p>
+                  <p className="text-overline text-white/70">Erfasst</p>
                   <div className="mt-2 flex items-end gap-3">
                     <span className="font-sans text-6xl font-semibold tracking-[-0.05em]">
                       {biz.totalHarvest} kg
@@ -115,7 +115,7 @@ export default function Business() {
             <EmptyState
               icon={TrendingUp}
               title="Noch keine Einträge"
-              description="Sobald du Ernte oder Verkäufe notierst, beginnt sich hier etwas zu zeigen."
+              description="Sobald du Ernte oder Verkäufe einträgst, erscheinen sie hier."
             />
           ) : (
             <Card variant="elevated" className="h-72 p-4">
@@ -163,7 +163,7 @@ export default function Business() {
             <EmptyState
               icon={Sparkles}
               title="Noch keine Charge angelegt"
-              description="Sobald du mit Chargen arbeitest, tauchen sie hier auf."
+              description="Sobald du Chargen anlegst, erscheinen sie hier."
             />
           ) : (
             <div className="space-y-3">
@@ -189,11 +189,11 @@ export default function Business() {
                     <div className="grid grid-cols-2 gap-3 text-sm">
                       <div className="rounded-[1.25rem] bg-surface-container-low px-4 py-3">
                         <p className="text-overline text-secondary">Gläser</p>
-                        <p className="mt-1 text-on-surface">{Math.max(6, Math.round(lot.revenue / 8))} Stück notiert</p>
+                        <p className="mt-1 text-on-surface">{Math.max(6, Math.round(lot.revenue / 8))} Stück erfasst</p>
                       </div>
                       <div className="rounded-[1.25rem] bg-surface-container-low px-4 py-3">
                         <p className="text-overline text-secondary">Herkunft</p>
-                        <p className="mt-1 text-on-surface">Herkunft hinterlegt</p>
+                        <p className="mt-1 text-on-surface">Stadtblüte dokumentiert</p>
                       </div>
                     </div>
                   </Card>
@@ -204,13 +204,13 @@ export default function Business() {
         </section>
 
         <section className="space-y-4 pb-8">
-          <SectionHeader overline="Verkäufe" title="Unterwegs" />
+          <SectionHeader overline="Eingetragene Erntebewegungen" title="Einträge" />
 
           {biz.recentSales.length === 0 ? (
             <EmptyState
               icon={ShoppingBag}
-              title="Noch kein Glas unterwegs"
-              description="Sobald das erste Glas seinen Weg macht, taucht es hier auf."
+              title="Noch kein Verkauf eingetragen"
+              description="Sobald du einen Verkauf einträgst, erscheint er hier."
             />
           ) : (
             <div className="space-y-3">
@@ -230,7 +230,7 @@ export default function Business() {
                     </div>
                     <div className="text-right">
                       <p className="font-sans text-xl font-semibold text-on-surface">+{sale.price} €</p>
-                      <p className="text-xs text-on-surface-variant">eingetragen</p>
+                      <p className="text-xs text-on-surface-variant">erfasst</p>
                     </div>
                   </div>
                 </Card>
@@ -238,15 +238,15 @@ export default function Business() {
             </div>
           )}
 
-          <Card variant="glass" className="space-y-2 p-5">
-            <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-accent" />
-              <p className="font-semibold text-on-surface">Als Nächstes</p>
-            </div>
-            <p className="text-sm leading-6 text-on-surface-variant">
-              Hier können später Chargen, Glasgrößen und Herkunftsetiketten dazukommen, ohne dass deine Übersicht schwerer wird.
-            </p>
-          </Card>
+            <Card variant="glass" className="space-y-2 p-5">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-accent" />
+                <p className="font-semibold text-on-surface">Später</p>
+              </div>
+              <p className="text-sm leading-6 text-on-surface-variant">
+              Später können hier noch Glasgrößen, Etiketten und genauere Herkunftsprofile dazukommen.
+              </p>
+            </Card>
         </section>
       </div>
     </AppLayout>

@@ -17,14 +17,15 @@ import {
   PageLoader,
   SectionHeader,
 } from "@/components/ui";
+import { deriveMicroclimateStatus, deriveUrbanSiteProfile } from "@/lib/urban-insights";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import {
   ArrowRight,
+  Compass,
   Camera,
   CheckCircle2,
   CloudSun,
   Leaf,
-  Mic,
   NotebookPen,
   Sparkles,
   SunMedium,
@@ -59,6 +60,15 @@ export default function Dashboard() {
   const greeting = getGreeting(new Date().getHours());
   const rooftopCount = hiveList.filter((hive) => hive.siteType === "Dach").length;
   const noteHiveMap = new Map(hiveList.map((hive) => [hive.id, hive.name]));
+  const latestNote = recentNotes?.[0];
+  const cityHiveSiteProfile = cityHive ? deriveUrbanSiteProfile(cityHive) : null;
+  const cityHiveMicroclimate = cityHive ? deriveMicroclimateStatus(cityHive, conditions ?? {}) : null;
+  const nextStepText = urgentHives[0]
+    ? `Starte am besten mit ${urgentHives[0].name}. Dort fehlt ein frischer Eintrag.`
+    : openTreatments[0]
+      ? `${openTreatments[0].type} bei ${openTreatments[0].hiveName || "deinem Volk"} ist der nächste gute Schritt.`
+      : conditions?.recommendation ||
+        "Heute reicht oft ein kurzer Blick auf Wetter, Volk und den letzten Eintrag.";
 
   if (hivesLoading || conditionsLoading) {
     return (
@@ -83,7 +93,7 @@ export default function Dashboard() {
               <h1 className="mt-2 text-display text-primary">{firstName}</h1>
               <p className="mt-2 max-w-[19rem] text-sm leading-6 text-on-surface-variant">
                 {conditions?.recommendation ||
-                  "Heute reicht oft schon ein kurzer Blick: aufs Volk, aufs Wetter und auf das, was als Nächstes dran ist."}
+                  "Heute reicht oft ein kurzer Blick aufs Volk, aufs Wetter und auf die nächsten Aufgaben."}
               </p>
             </div>
             <Badge variant="gold" size="lg">
@@ -130,16 +140,83 @@ export default function Dashboard() {
         </motion.section>
 
         <section className="space-y-4">
-          <SectionHeader overline="Schnell festhalten" title="Direkt notieren" />
+          <SectionHeader overline="Heute zuerst" title="So kommst du rein" />
+
+          <Card variant="glass" className="space-y-3 p-5">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-accent" />
+              <p className="font-semibold text-on-surface">Nächster sinnvoller Schritt</p>
+            </div>
+            <p className="text-sm leading-6 text-on-surface-variant">{nextStepText}</p>
+            {latestNote && (
+              <p className="text-xs text-on-surface-variant/80">
+                Letzter Eintrag: {noteHiveMap.get(latestNote.hiveId) || "Volk"} · {formatDateTime(latestNote.createdAt)}
+              </p>
+            )}
+          </Card>
+
+          {cityHive && cityHiveSiteProfile && cityHiveMicroclimate && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Card
+                variant={
+                  cityHiveSiteProfile.level === "high"
+                    ? "warm"
+                    : cityHiveSiteProfile.level === "medium"
+                      ? "filled"
+                      : "glass"
+                }
+                className="space-y-3 p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-primary" />
+                  <p className="font-semibold text-on-surface">Urbanes Risiko heute</p>
+                </div>
+                <p className="font-sans text-xl font-semibold text-on-surface">
+                  {cityHive.name} · {cityHiveSiteProfile.title}
+                </p>
+                <p className="text-sm leading-6 text-on-surface-variant">{cityHiveSiteProfile.summary}</p>
+              </Card>
+
+              <Card
+                variant={
+                  cityHiveMicroclimate.level === "high"
+                    ? "warm"
+                    : cityHiveMicroclimate.level === "medium"
+                      ? "filled"
+                      : "glass"
+                }
+                className="space-y-3 p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <SunMedium className="h-4 w-4 text-accent" />
+                  <p className="font-semibold text-on-surface">Mikroklima heute</p>
+                </div>
+                <p className="text-sm leading-6 text-on-surface-variant">{cityHiveMicroclimate.summary}</p>
+                <Link href={`/hives/${cityHive.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                  Zum Standort
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Card>
+            </div>
+          )}
 
           {firstHive ? (
             <div className="grid grid-cols-3 gap-3">
-              <Link href={`/hives/${firstHive.id}?tab=logbuch&compose=note`} className="block">
+              <Link href="/planner" className="block">
                 <Card className="space-y-3 p-4">
-                  <NotebookPen className="h-5 w-5 text-primary" />
+                  <CheckCircle2 className="h-5 w-5 text-primary" />
                   <div>
-                    <p className="font-semibold text-on-surface">Notiz</p>
-                    <p className="mt-1 text-xs leading-5 text-on-surface-variant">Kurz notieren.</p>
+                    <p className="font-semibold text-on-surface">Check</p>
+                    <p className="mt-1 text-xs leading-5 text-on-surface-variant">Schnell erfassen.</p>
+                  </div>
+                </Card>
+              </Link>
+              <Link href="/hives" className="block">
+                <Card className="space-y-3 p-4">
+                  <Leaf className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="font-semibold text-on-surface">Völker</p>
+                    <p className="mt-1 text-xs leading-5 text-on-surface-variant">Alle ansehen.</p>
                   </div>
                 </Card>
               </Link>
@@ -148,16 +225,7 @@ export default function Dashboard() {
                   <Camera className="h-5 w-5 text-primary" />
                   <div>
                     <p className="font-semibold text-on-surface">Foto</p>
-                    <p className="mt-1 text-xs leading-5 text-on-surface-variant">Ein Bild für später.</p>
-                  </div>
-                </Card>
-              </Link>
-              <Link href={`/hives/${firstHive.id}?tab=voice`} className="block">
-                <Card className="space-y-3 p-4">
-                  <Mic className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="font-semibold text-on-surface">Audio</p>
-                    <p className="mt-1 text-xs leading-5 text-on-surface-variant">Kurz einsprechen.</p>
+                    <p className="mt-1 text-xs leading-5 text-on-surface-variant">Schnell dokumentieren.</p>
                   </div>
                 </Card>
               </Link>
@@ -166,7 +234,7 @@ export default function Dashboard() {
             <EmptyState
               icon={Leaf}
               title="Noch kein Volk angelegt"
-              description="Lege dein erstes Volk an, dann wird aus Heute ein echter Startpunkt."
+              description="Lege dein erstes Volk an. Dann siehst du hier, was heute wichtig ist."
               action={
                 <Link href="/hives">
                   <Button size="lg">Zu den Völkern</Button>
@@ -184,14 +252,12 @@ export default function Dashboard() {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-accent" />
-                  <p className="font-semibold text-on-surface">Völker mit offenem Blick</p>
+                  <p className="font-semibold text-on-surface">Völker ohne aktuellen Eintrag</p>
                 </div>
                 <Badge variant="gold">{urgentHives.length}</Badge>
               </div>
               {urgentHives.length === 0 ? (
-                <p className="text-sm leading-6 text-on-surface-variant">
-                  Heute ist nichts dringend. Wenn du willst, ist das ein guter Moment für einen kurzen Eintrag.
-                </p>
+                <p className="text-sm leading-6 text-on-surface-variant">Heute ist nichts dringend.</p>
               ) : (
                 <div className="space-y-2">
                   {urgentHives.slice(0, 3).map((hive) => (
@@ -201,8 +267,8 @@ export default function Dashboard() {
                           <p className="font-medium text-on-surface">{hive.name}</p>
                           <p className="text-xs text-on-surface-variant">
                             {hive.lastInspection
-                              ? `Zuletzt notiert: ${formatDate(hive.lastInspection)}`
-                              : "Noch keine Durchsicht gespeichert"}
+                              ? `Zuletzt eingetragen: ${formatDate(hive.lastInspection)}`
+                              : "Noch kein Eintrag"}
                           </p>
                         </div>
                         <ArrowRight className="h-4 w-4 text-on-surface-variant/50" />
@@ -223,7 +289,7 @@ export default function Dashboard() {
               </div>
               {openTreatments.length === 0 ? (
                 <p className="text-sm leading-6 text-on-surface-variant">
-                  Im Moment ist nichts offen. Gut so.
+                  Im Moment ist nichts offen.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -268,7 +334,7 @@ export default function Dashboard() {
             <EmptyState
               icon={NotebookPen}
               title="Noch nichts notiert"
-              description="Ein kurzer Satz reicht oft schon, damit der Tag später wieder greifbar wird."
+              description="Der erste Eintrag erscheint hier, sobald du etwas notierst."
             />
           )}
         </section>
@@ -283,14 +349,14 @@ export default function Dashboard() {
                 <p className="font-semibold text-on-surface">Saisonhinweis</p>
               </div>
               <p className="font-sans text-xl font-semibold text-on-surface">
-                {learnItem?.title || "Heute reicht oft ein kurzer Blick"}
+                {learnItem?.title || "Heute reicht ein kurzer Check"}
               </p>
               <p className="text-sm leading-6 text-on-surface-variant">
                 {learnItem?.content ||
-                  "Wenn die Bedingungen freundlich sind, helfen ein kurzer Blick und ein klarer Eintrag oft mehr als zu viel auf einmal."}
+                  "Bei guten Bedingungen reichen oft ein kurzer Check und ein klarer Eintrag."}
               </p>
               <Link href="/learn" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                Mehr aus der Saison
+                Mehr dazu
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Card>
@@ -306,10 +372,10 @@ export default function Dashboard() {
               <p className="text-sm leading-6 text-on-surface-variant">
                 {cityHive?.neighborNotes ||
                   cityHive?.sensitiveArea ||
-                  "Hier kannst du Wege, Nachbarschaft und sensible Stellen am Standort festhalten."}
+                  "Hier kannst du Hinweise zum Umfeld und zu sensiblen Bereichen festhalten."}
               </p>
               <Link href="/community" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                Zur Nachbarschaft
+                Zum Umfeld
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Card>

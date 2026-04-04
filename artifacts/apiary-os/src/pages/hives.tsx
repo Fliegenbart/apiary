@@ -17,18 +17,23 @@ import {
 } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
 import {
+  FLIGHT_PATH_OPTIONS,
+  HEAT_RISK_OPTIONS,
   HIVE_STATUS_OPTIONS,
   HIVE_STRENGTH_OPTIONS,
+  INSPECTION_SPACE_OPTIONS,
+  SITE_ACCESS_OPTIONS,
   SITE_TYPE_OPTIONS,
 } from "@/lib/hive-profile";
+import { type UrbanHiveSnapshot, deriveUrbanSiteProfile } from "@/lib/urban-insights";
 import {
   ChevronRight,
   Compass,
   MapPin,
   Plus,
   RadioTower,
-  SunMedium,
-  Wind,
+  ShieldAlert,
+  Thermometer,
 } from "lucide-react";
 
 type HiveDraft = {
@@ -42,6 +47,11 @@ type HiveDraft = {
   windProtection: string;
   waterSource: string;
   sensitiveArea: string;
+  siteAccess: string;
+  inspectionSpace: string;
+  flightPath: string;
+  heatRisk: string;
+  siteSketch: string;
   neighborNotes: string;
   notes: string;
   publicCardEnabled: boolean;
@@ -60,6 +70,11 @@ const DEFAULT_DRAFT: HiveDraft = {
   windProtection: "",
   waterSource: "",
   sensitiveArea: "",
+  siteAccess: "Mittel",
+  inspectionSpace: "Genug Platz",
+  flightPath: "Frei",
+  heatRisk: "Mittel",
+  siteSketch: "",
   neighborNotes: "",
   notes: "",
   publicCardEnabled: false,
@@ -132,12 +147,12 @@ export default function HivesPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45 }}
         >
-          <p className="text-overline text-secondary">Deine Orte in der Stadt</p>
+          <p className="text-overline text-secondary">Volk und Standort zusammen gedacht</p>
           <div className="flex items-end justify-between gap-4">
             <div>
               <h1 className="text-display text-primary">Völker</h1>
               <p className="mt-2 max-w-[20rem] text-sm leading-6 text-on-surface-variant">
-                Hier siehst du deine Völker und die wichtigsten Infos zu jedem Standort.
+                Hier siehst du alle Völker mit den wichtigsten Standort-Hinweisen für deine Stadtimkerei.
               </p>
             </div>
             <Button size="sm" variant="outline" rounded onClick={() => setIsComposerOpen(true)}>
@@ -171,8 +186,8 @@ export default function HivesPage() {
 
         <section className="space-y-4">
           <SectionHeader
-            overline="Standorte"
-            title="Alle Völker"
+            overline="Übersicht"
+            title="Völker und Standorte"
             action={<Badge variant="outline">{hiveList.length} aktiv</Badge>}
           />
 
@@ -180,7 +195,7 @@ export default function HivesPage() {
             <EmptyState
               icon={Compass}
               title="Noch kein Volk angelegt"
-              description="Lege dein erstes Volk an und ergänze die wichtigsten Infos zum Standort."
+              description="Lege dein erstes Volk an und ergänze die wichtigsten Angaben zum Standort."
               action={
                 <Button onClick={() => setIsComposerOpen(true)} size="lg">
                   <Plus className="h-4 w-4" />
@@ -191,6 +206,18 @@ export default function HivesPage() {
           ) : (
             <div className="space-y-3">
               {hiveList.map((hive, index) => (
+                (() => {
+                  const urbanHive = hive as typeof hive & UrbanHiveSnapshot;
+                  const siteProfile = deriveUrbanSiteProfile(urbanHive);
+                  const heatRisk = urbanHive.heatRisk;
+                  const riskVariant =
+                    siteProfile.level === "high"
+                      ? "warning"
+                      : siteProfile.level === "medium"
+                        ? "gold"
+                        : "sage";
+
+                  return (
                 <motion.div
                   key={hive.id}
                   initial={{ opacity: 0, y: 12 }}
@@ -205,6 +232,7 @@ export default function HivesPage() {
                             <h2 className="font-sans text-2xl font-semibold text-on-surface">{hive.name}</h2>
                             {hive.siteType && <Badge variant="sage">{hive.siteType}</Badge>}
                             <Badge variant={hive.status === "Aktiv" ? "gold" : "outline"}>{hive.status}</Badge>
+                            <Badge variant={riskVariant}>{siteProfile.title}</Badge>
                           </div>
                           <p className="flex items-center gap-1.5 text-sm text-on-surface-variant">
                             <MapPin className="h-3.5 w-3.5 text-secondary" />
@@ -217,12 +245,32 @@ export default function HivesPage() {
                       <div className="grid grid-cols-2 gap-3 text-sm text-on-surface-variant">
                         <div className="rounded-[1.35rem] bg-surface-container-low px-4 py-3">
                           <p className="text-overline text-secondary">Licht</p>
-                          <p className="mt-1 line-clamp-2 text-on-surface">{hive.sunExposure || "Noch nicht beschrieben"}</p>
+                          <p className="mt-1 line-clamp-2 text-on-surface">{hive.sunExposure || "Noch nicht eingetragen"}</p>
                         </div>
                         <div className="rounded-[1.35rem] bg-surface-container-low px-4 py-3">
                           <p className="text-overline text-secondary">Wind</p>
-                          <p className="mt-1 line-clamp-2 text-on-surface">{hive.windProtection || "Noch nicht beschrieben"}</p>
+                          <p className="mt-1 line-clamp-2 text-on-surface">{hive.windProtection || "Noch nicht eingetragen"}</p>
                         </div>
+                      </div>
+
+                      <div className="rounded-[1.35rem] bg-surface-container-low px-4 py-4">
+                        <div className="flex items-center gap-2">
+                          <ShieldAlert className="h-4 w-4 text-primary" />
+                          <p className="text-sm font-semibold text-on-surface">Urbanes Standortprofil</p>
+                        </div>
+                        <p className="mt-2 text-sm leading-6 text-on-surface-variant">{siteProfile.summary}</p>
+                        {siteProfile.flags.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                            {siteProfile.flags.slice(0, 3).map((flag) => (
+                              <span
+                                key={flag}
+                                className="rounded-full bg-surface-container-high px-3 py-2 text-on-surface"
+                              >
+                                {flag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
@@ -231,27 +279,35 @@ export default function HivesPage() {
                             {hive.siteDescription}
                           </span>
                         )}
+                        {heatRisk && (
+                          <span className="rounded-full bg-tertiary-container/70 px-3 py-2 text-on-tertiary-container">
+                            <Thermometer className="mr-1 inline h-3.5 w-3.5" />
+                            Hitze: {heatRisk}
+                          </span>
+                        )}
                         {hive.sensitiveArea && (
                           <span className="rounded-full bg-error-container/60 px-3 py-2 text-on-error-container">
-                            Sensibel: {hive.sensitiveArea}
+                            Sensibler Bereich: {hive.sensitiveArea}
                           </span>
                         )}
                         {hive.lastInspection && (
                           <span className="rounded-full bg-surface-container-low px-3 py-2">
-                            Zuletzt gesehen: {formatDate(hive.lastInspection)}
+                            Letzter Check: {formatDate(hive.lastInspection)}
                           </span>
                         )}
                       </div>
                     </Card>
                   </Link>
                 </motion.div>
+                  );
+                })()
               ))}
             </div>
           )}
         </section>
       </div>
 
-      <Dialog isOpen={isComposerOpen} onClose={() => setIsComposerOpen(false)} title="Ein neues Volk anlegen">
+      <Dialog isOpen={isComposerOpen} onClose={() => setIsComposerOpen(false)} title="Volk anlegen">
         <form onSubmit={handleCreateHive} className="space-y-4">
           <Input
             label="Name"
@@ -293,7 +349,7 @@ export default function HivesPage() {
           <Textarea
             label="Beschreibung"
             rows={3}
-            placeholder="Ruhiger Dachrand mit Abendsonne und Kräutertöpfen"
+            placeholder="Zum Beispiel Dachrand mit Abendsonne"
             value={draft.siteDescription}
             onChange={(event) => setDraft((current) => ({ ...current, siteDescription: event.target.value }))}
           />
@@ -301,13 +357,13 @@ export default function HivesPage() {
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Sonnenlage"
-              placeholder="Morgens weich"
+              placeholder="Zum Beispiel morgens Sonne"
               value={draft.sunExposure}
               onChange={(event) => setDraft((current) => ({ ...current, sunExposure: event.target.value }))}
             />
             <Input
               label="Windschutz"
-              placeholder="Brüstung, Hecke"
+              placeholder="Zum Beispiel Brüstung, Hecke"
               value={draft.windProtection}
               onChange={(event) => setDraft((current) => ({ ...current, windProtection: event.target.value }))}
             />
@@ -316,22 +372,60 @@ export default function HivesPage() {
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Wasserquelle"
-              placeholder="Schale, Teich"
+              placeholder="Zum Beispiel Schale, Teich"
               value={draft.waterSource}
               onChange={(event) => setDraft((current) => ({ ...current, waterSource: event.target.value }))}
             />
             <Input
               label="Sensible Umgebung"
-              placeholder="Fenster, Kita, Hof"
+              placeholder="Zum Beispiel Fenster, Kita, Hof"
               value={draft.sensitiveArea}
               onChange={(event) => setDraft((current) => ({ ...current, sensitiveArea: event.target.value }))}
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Zugang"
+              value={draft.siteAccess}
+              options={SITE_ACCESS_OPTIONS}
+              onChange={(siteAccess) => setDraft((current) => ({ ...current, siteAccess }))}
+            />
+            <SelectField
+              label="Inspektionsfläche"
+              value={draft.inspectionSpace}
+              options={INSPECTION_SPACE_OPTIONS}
+              onChange={(inspectionSpace) => setDraft((current) => ({ ...current, inspectionSpace }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Flugweg"
+              value={draft.flightPath}
+              options={FLIGHT_PATH_OPTIONS}
+              onChange={(flightPath) => setDraft((current) => ({ ...current, flightPath }))}
+            />
+            <SelectField
+              label="Hitzestress"
+              value={draft.heatRisk}
+              options={HEAT_RISK_OPTIONS}
+              onChange={(heatRisk) => setDraft((current) => ({ ...current, heatRisk }))}
+            />
+          </div>
+
+          <Textarea
+            label="Skizze oder Zugangsnotiz"
+            rows={3}
+            placeholder="Zum Beispiel: Zugang über Hofaufzug, Stand links an der Mauer, Flugrichtung nach Osten"
+            value={draft.siteSketch}
+            onChange={(event) => setDraft((current) => ({ ...current, siteSketch: event.target.value }))}
+          />
+
           <Textarea
             label="Nachbarschaftsnotiz"
             rows={3}
-            placeholder="Hausgemeinschaft informiert, Fluglinie nach Osten frei"
+            placeholder="Zum Beispiel Hausgemeinschaft informiert, Flugroute frei"
             value={draft.neighborNotes}
             onChange={(event) => setDraft((current) => ({ ...current, neighborNotes: event.target.value }))}
           />
@@ -339,7 +433,7 @@ export default function HivesPage() {
           <Textarea
             label="Interne Notiz"
             rows={3}
-            placeholder="Alles, was nur für dich oder euer Team wichtig ist"
+            placeholder="Alles, was intern wichtig ist"
             value={draft.notes}
             onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))}
           />
@@ -356,7 +450,7 @@ export default function HivesPage() {
             <span className="space-y-1">
               <span className="block font-semibold text-on-surface">Standortkarte vorbereiten</span>
               <span className="block text-sm leading-6 text-on-surface-variant">
-                Bereitet einen kurzen Text vor, den du später als QR-Karte oder Aushang nutzen kannst.
+                Bereitet einen kurzen Text für QR-Code oder Aushang vor.
               </span>
             </span>
           </label>
@@ -365,14 +459,14 @@ export default function HivesPage() {
             <div className="space-y-3 rounded-[1.5rem] surface-warm p-4">
               <Input
                 label="Titel der Karte"
-                placeholder="Bienen auf dem Hofdach"
+                placeholder="Zum Beispiel Bienen auf dem Hofdach"
                 value={draft.publicCardTitle}
                 onChange={(event) => setDraft((current) => ({ ...current, publicCardTitle: event.target.value }))}
               />
               <Textarea
                 label="Kurzer Text"
                 rows={3}
-                placeholder="Ruhiges Stadtvolk mit klarer Flugroute und Wasserstelle"
+                placeholder="Kurzer Hinweis zum Standort"
                 value={draft.publicCardBody}
                 onChange={(event) => setDraft((current) => ({ ...current, publicCardBody: event.target.value }))}
               />

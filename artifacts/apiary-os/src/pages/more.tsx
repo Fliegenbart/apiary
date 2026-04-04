@@ -31,21 +31,21 @@ export default function More() {
       href: "/community",
       icon: RadioTower,
       label: "Nachbarschaft",
-      description: "Einträge, Gäste und Umfeld",
+      description: "Umfeld, Kontakte und Hinweise",
       tint: "bg-secondary-container",
     },
     {
       href: "/conditions",
       icon: CloudSun,
-      label: "Heute draußen",
-      description: "Wetter, Tracht und Tagesgefühl",
+      label: "Imker-Wetter",
+      description: "Wetter, Tracht und Tageshinweise",
       tint: "bg-tertiary-fixed",
     },
     {
       href: "/learn",
       icon: BookOpen,
-      label: "Saison & Wissen",
-      description: "Hinweise und Wissen",
+      label: "Saison",
+      description: "Aktuell typische Aufgaben",
       tint: "bg-surface-container-high",
     },
   ];
@@ -79,7 +79,7 @@ export default function More() {
               <p className="font-semibold text-on-surface">Mehr</p>
             </div>
             <p className="text-sm leading-6 text-on-surface-variant">
-              Hier findest du die Bereiche, die nicht unten in der Navigation liegen.
+              Hier findest du die ruhigeren Zusatzbereiche, die du nicht bei jedem Standbesuch brauchst.
             </p>
           </Card>
         </motion.section>
@@ -116,7 +116,7 @@ export default function More() {
                 </div>
                 <div>
                   <p className="font-semibold text-on-surface">Erinnerungen</p>
-                  <p className="text-xs text-on-surface-variant">Benachrichtigungen und Ruhezeiten kommen später dazu</p>
+                  <p className="text-xs text-on-surface-variant">Benachrichtigungen und Ruhezeiten kommen später</p>
                 </div>
               </div>
               <Badge variant="outline">Später</Badge>
@@ -127,7 +127,7 @@ export default function More() {
               </div>
               <div>
                 <p className="font-semibold text-on-surface">Lokal zuerst</p>
-                <p className="text-xs text-on-surface-variant">Deine Daten bleiben weiter auf diesem Gerät</p>
+                <p className="text-xs text-on-surface-variant">Deine Daten bleiben auf diesem Gerät</p>
               </div>
             </div>
           </Card>
@@ -136,7 +136,7 @@ export default function More() {
         <div className="pt-4">
           <Button onClick={handleLogout} variant="ghost" size="lg" className="!text-error !font-semibold">
             <LogOut className="h-4 w-4" />
-            Auf diesem Gerät abmelden
+            Abmelden
           </Button>
         </div>
 
