@@ -34,6 +34,7 @@ import {
   persistPhotoAsset,
   preferredPhotoAssetStore,
 } from "./photo-asset-store";
+import { buildSeasonalFallbackConditions, fetchLiveConditions } from "./live-weather";
 
 export type HiveAuditEvent = {
   id: number;
@@ -555,56 +556,17 @@ function seedWelcomeNote(state: LocalState, hive: Hive, userId: number) {
   });
 }
 
-function buildConditions(): Conditions {
-  const today = new Date();
-  const month = today.getMonth();
-  const spring = month >= 2 && month <= 4;
-  const summer = month >= 5 && month <= 7;
-  const autumn = month >= 8 && month <= 10;
+function resolveWeatherLocation(state: LocalState) {
+  const hiveLocation = state.hives
+    .map((hive) => hive.location?.trim())
+    .find((location) => typeof location === "string" && location.length > 0);
 
-  const description = spring
-    ? "Mild und freundlich"
-    : summer
-      ? "Warm und aktiv"
-      : autumn
-        ? "Kühl und ruhig"
-        : "Frisch und klar";
+  if (hiveLocation) {
+    return hiveLocation;
+  }
 
-  const temperature = spring ? 16 : summer ? 24 : autumn ? 13 : 7;
-  const humidity = spring ? 61 : summer ? 54 : autumn ? 70 : 79;
-  const windSpeed = spring ? 11 : summer ? 8 : autumn ? 14 : 10;
-  const nectarFlow = spring ? "Anlaufend" : summer ? "Stark" : autumn ? "Abnehmend" : "Kaum";
-  const recommendation = spring
-    ? "Nutze das ruhige Wetter für eine kurze Durchsicht und prüfe Futter, Brut und Weiselrichtigkeit."
-    : summer
-      ? "Gute Bedingungen für kurze Arbeiten am Volk. Halte Eingriffe trotzdem knapp, damit die Bienen ruhig bleiben."
-      : autumn
-        ? "Prüfe Vorräte und dokumentiere den Zustand des Volkes, bevor die Tage deutlich kälter werden."
-        : "Heute eher nur kurz kontrollieren. Beobachte Flugaktivität und halte den Wärmeverlust gering.";
-
-  const forecast = Array.from({ length: 4 }, (_, index) => {
-    const day = new Date(today);
-    day.setDate(today.getDate() + index + 1);
-    const tempShift = index % 2 === 0 ? 1 : -1;
-
-    return {
-      day: new Intl.DateTimeFormat("de-DE", { weekday: "short" }).format(day),
-      tempHigh: temperature + tempShift + (index === 2 ? 2 : 0),
-      tempLow: Math.max(2, temperature - 6 + tempShift),
-      description,
-      icon: index % 3 === 0 ? "sun" : index % 3 === 1 ? "cloud" : "rain",
-    };
-  });
-
-  return {
-    temperature,
-    humidity,
-    windSpeed,
-    description,
-    forecast,
-    nectarFlow,
-    recommendation,
-  };
+  const configured = import.meta.env.VITE_WEATHER_LOCATION?.trim();
+  return configured || null;
 }
 
 function deriveBusinessOverview(state: LocalState): BusinessOverview {
@@ -1463,7 +1425,21 @@ export async function listLocalHiveAuditEvents(hiveId: number): Promise<HiveAudi
 }
 
 export async function getLocalConditions(): Promise<Conditions> {
-  return buildConditions();
+  const state = await readState();
+  const locationQuery = resolveWeatherLocation(state);
+
+  if (locationQuery) {
+    try {
+      const liveConditions = await fetchLiveConditions({ locationQuery });
+      if (liveConditions) {
+        return liveConditions;
+      }
+    } catch (error) {
+      console.warn("Live-Wetter konnte nicht geladen werden.", error);
+    }
+  }
+
+  return buildSeasonalFallbackConditions();
 }
 
 export async function getLocalLearnContent(): Promise<LearnItem[]> {

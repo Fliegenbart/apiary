@@ -17,6 +17,7 @@ import type {
   CreateInviteLinkBody,
   CreateNeighborhoodLogBody,
   CreateNoteBody,
+  CreateTreatmentBody,
   Hive,
   HiveMember,
   InviteLink,
@@ -42,6 +43,7 @@ import {
   createLocalInviteLink,
   createLocalNeighborhoodLog,
   createLocalNote,
+  createLocalTreatment,
   getLocalBusinessOverview,
   getLocalConditions,
   getLocalHive,
@@ -503,6 +505,27 @@ export const useCreateNeighborhoodLog = <TError = ErrorType<void>, TContext = un
     ),
   );
 
+export const useCreateTreatment = <TError = ErrorType<void>, TContext = unknown>(
+  options?: LocalMutationOptions<
+    Awaited<ReturnType<typeof createLocalTreatment>>,
+    { hiveId: number; data: BodyType<CreateTreatmentBody> },
+    TError,
+    TContext
+  >,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createLocalTreatment>>,
+  TError,
+  { hiveId: number; data: BodyType<CreateTreatmentBody> },
+  TContext
+> =>
+  useMutation(
+    makeMutationOptions(
+      ["local", "treatments", "create"],
+      ({ hiveId, data }) => createLocalTreatment(hiveId, data),
+      options,
+    ),
+  );
+
 export const getListAllTreatmentsQueryKey = () => ["local", "treatments"] as const;
 
 export function useListAllTreatments<
@@ -688,11 +711,20 @@ export function useGetConditions<
 >(
   options?: LocalQueryOptions<Awaited<ReturnType<typeof getLocalConditions>>, TError>,
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = makeQueryOptions(["local", "conditions"], () => getLocalConditions(), options) as UseQueryOptions<
+  const baseQueryOptions = makeQueryOptions(
+    ["local", "conditions"],
+    () => getLocalConditions(),
+    options,
+  ) as UseQueryOptions<
     Awaited<ReturnType<typeof getLocalConditions>>,
     TError,
     TData
   > & { queryKey: QueryKey };
+  const queryOptions = {
+    ...baseQueryOptions,
+    staleTime: options?.query?.staleTime ?? 10 * 60 * 1000,
+    refetchOnWindowFocus: options?.query?.refetchOnWindowFocus ?? false,
+  };
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
   return { ...query, queryKey: queryOptions.queryKey };
 }

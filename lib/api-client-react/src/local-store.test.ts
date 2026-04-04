@@ -4,6 +4,7 @@ import {
   createLocalHive,
   createLocalNote,
   getLocalHive,
+  getLocalConditions,
   listLocalTreatments,
   registerLocalUser,
 } from "./local-store";
@@ -211,4 +212,65 @@ test("SummSumm can create a follow-up treatment after a quick check", async () =
   assert.equal(treatment.hiveId, hive.id);
   assert.equal(treatment.type, "Nachkontrolle");
   assert.equal(treatments.some((entry) => entry.id === treatment.id), true);
+});
+
+test("getLocalConditions prefers live weather for the hive location", async () => {
+  await registerLocalUser({
+    name: "Live Wetter",
+    email: `weather-${Date.now()}@example.com`,
+    password: "geheim123",
+  });
+
+  await createLocalHive({
+    name: "Volk Wetter",
+    location: "Berlin",
+  });
+
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+
+  globalThis.fetch = (async (input: URL | RequestInfo) => {
+    const url = String(input);
+    calls.push(url);
+
+    if (url.includes("geocoding-api.open-meteo.com")) {
+      return {
+        ok: true,
+        json: async () => ({
+          results: [{ latitude: 52.52, longitude: 13.41, name: "Berlin" }],
+        }),
+      } as Response;
+    }
+
+    return {
+      ok: true,
+      json: async () => ({
+        current: {
+          temperature_2m: 19.6,
+          relative_humidity_2m: 58,
+          wind_speed_10m: 9.4,
+          weather_code: 2,
+        },
+        daily: {
+          time: ["2026-04-04", "2026-04-05", "2026-04-06", "2026-04-07", "2026-04-08"],
+          temperature_2m_max: [20, 18, 17, 16, 18],
+          temperature_2m_min: [9, 8, 7, 6, 7],
+          weather_code: [2, 3, 61, 1, 0],
+        },
+      }),
+    } as Response;
+  }) as typeof fetch;
+
+  try {
+    const conditions = await getLocalConditions();
+
+    assert.equal(conditions.temperature, 20);
+    assert.equal(conditions.humidity, 58);
+    assert.equal(conditions.windSpeed, 9);
+    assert.equal(conditions.description, "Teilweise bewölkt");
+    assert.equal(conditions.forecast.length, 4);
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
